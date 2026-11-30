@@ -763,6 +763,8 @@ function register(windowGetter) {
   /* --------------------------------------------------------- MISE À JOUR */
 
   handle('updater:check', () => updater.check());
+  // Jamais pendant une préparation ou une partie : le jeu ne doit pas être coupé.
+  handle('updater:install', async () => ((await game.isRunning()) ? false : updater.install()));
 
   bridge('updater', () => updater.onEvent((event) => emit('updater:event', event)));
 

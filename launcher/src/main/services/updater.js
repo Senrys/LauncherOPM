@@ -130,7 +130,7 @@ function instance() {
   autoUpdater.on('update-downloaded', (info) => {
     downloadedVersion = versionOf(info) || availableVersion;
     logger.info(`Version ${downloadedVersion ?? 'inconnue'} téléchargée : elle s'installera au redémarrage.`);
-    emit({ type: 'downloaded' });
+    emit({ type: 'downloaded', version: downloadedVersion ?? '' });
   });
 
   autoUpdater.on('error', (err) => {
@@ -200,4 +200,25 @@ async function check() {
   return pending;
 }
 
-module.exports = { check, onEvent };
+/**
+ * Installe tout de suite la version téléchargée : le launcher se ferme, la mise à
+ * jour s'installe sans fenêtre, puis le launcher se rouvre seul. Sans version
+ * prête, ne fait rien. L'appelant s'assure qu'aucune partie n'est en cours.
+ * @returns {boolean} vrai si le redémarrage est lancé
+ */
+function install() {
+  if (!updater || !downloadedVersion) return false;
+  logger.info(`Installation de la version ${downloadedVersion} : redémarrage du launcher.`);
+  // Après la réponse à l'appel IPC : le renderer a le temps d'afficher « Redémarrage… ».
+  setTimeout(() => {
+    try {
+      updater.quitAndInstall(true, true);
+    } catch (err) {
+      logger.error('Redémarrage pour la mise à jour impossible :', err);
+      emit({ type: 'error', message: messageOf(err) });
+    }
+  }, 300);
+  return true;
+}
+
+module.exports = { check, install, onEvent };

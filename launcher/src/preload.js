@@ -246,6 +246,7 @@ const opm = {
   /* --------------------------------------------------------- MISE À JOUR */
   updater: {
     check: () => call('updater:check'),
+    install: () => call('updater:install'),
     on: (cb) => subscribe('updater:event', cb, 'updater.on'),
   },
 

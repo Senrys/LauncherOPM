@@ -23,6 +23,7 @@ import { blockedLabel } from './utils/labels.js';
 import { GAME_IDLE, LOG_LIMIT, UPDATER_IDLE, network, store } from './utils/state.js';
 import { FALLBACK_BODY, bodyDataUrl, headDataUrl, preloadSkin, skinImage } from './utils/skin.js';
 import { toast } from './components/toast.js';
+import { createUpdateCard } from './components/update-card.js';
 import { confirmModal } from './components/modal.js';
 import { Popover, closeAllPopovers } from './components/popover.js';
 import * as xenodys from './utils/xenodys.js';
@@ -1366,6 +1367,8 @@ function wireMainProcessEvents() {
   opm.auth.onChange(onAccountsChanged);
   opm.game.on(onGameEvent);
   opm.updater.on(onUpdaterEvent);
+  const frameEl = $('[data-el="frame"]');
+  if (frameEl) createUpdateCard(frameEl, { install: () => opm.updater.install() });
   opm.log.on((line) => {
     if (line && typeof line === 'object') pushLog(line);
   });
@@ -1547,13 +1550,10 @@ function onUpdaterEvent(event) {
       store.set({ updater: { ...UPDATER_IDLE, state: 'checking' } });
       break;
 
+    // L'encart de mise à jour (components/update-card.js) suit ces états : il dit
+    // le téléchargement, puis propose de redémarrer.
     case 'available':
       store.set({ updater: { ...UPDATER_IDLE, state: 'available', version: event.version ?? null } });
-      toast({
-        kind: 'info',
-        title: 'Mise à jour disponible',
-        message: `La version ${event.version ?? ''} est en cours de téléchargement.`.trim(),
-      });
       break;
 
     case 'none':
@@ -1566,18 +1566,17 @@ function onUpdaterEvent(event) {
           ...store.get().updater,
           state: 'downloading',
           percent: event.percent ?? 0,
+          transferred: event.transferred ?? 0,
+          total: event.total ?? 0,
         },
       });
       break;
 
-    case 'downloaded':
-      store.set({ updater: { ...store.get().updater, state: 'downloaded', percent: 100 } });
-      toast({
-        kind: 'success',
-        title: 'Mise à jour prête',
-        message: 'Redémarrez le launcher pour l\'installer.',
-      });
+    case 'downloaded': {
+      const prev = store.get().updater;
+      store.set({ updater: { ...prev, state: 'downloaded', percent: 100, version: event.version || prev.version } });
       break;
+    }
 
     case 'error':
       store.set({ updater: { ...UPDATER_IDLE, state: 'error', message: event.message ?? '' } });

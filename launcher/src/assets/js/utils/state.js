@@ -67,6 +67,9 @@ export const UPDATER_IDLE = Object.freeze({
   state: 'idle',
   version: null,
   percent: 0,
+  /** Octets reçus et taille totale du téléchargement en cours. */
+  transferred: 0,
+  total: 0,
   message: '',
 });
 

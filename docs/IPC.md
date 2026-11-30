@@ -118,6 +118,7 @@ window.opm = {
   /* --------------------------------------------------------- MISE À JOUR */
   updater: {
     check(): Promise<void>
+    install(): Promise<boolean>   // redémarre sur la version téléchargée (false : rien de prêt, ou partie en cours)
     on(cb: (e: UpdaterEvent) => void): () => void
   },
 
@@ -211,7 +212,7 @@ type UpdaterEvent =
   | { type: 'available',  version: string }
   | { type: 'none' }
   | { type: 'progress',   transferred: number, total: number, percent: number }
-  | { type: 'downloaded' }
+  | { type: 'downloaded', version: string }
   | { type: 'error',      message: string }
 
 type LogLine = { ts: string, level: 'info'|'warn'|'error'|'game', text: string }
@@ -281,7 +282,7 @@ content:donations    content:donate         content:xenodys
 
 textures:pick        textures:upload        textures:remove
 
-updater:check        updater:event (→ renderer)
+updater:check        updater:install        updater:event (→ renderer)
 
 log:history          log:line (→ renderer)
 resources:get        une ressource du paquet chiffré (assets/opm.pak), ou null

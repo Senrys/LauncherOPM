@@ -1,0 +1,117 @@
+/* ==========================================================================
+   Mise à jour du launcher (components/update-card.js) : un encart dans le coin
+   haut-droit du cadre, sous la barre de titre, tant qu'une version se
+   télécharge, puis « Redémarrer maintenant ». Au-dessus du contenu, sous les
+   notifications (85) et la modale (90).
+   ========================================================================== */
+
+.opm-update {
+  position: absolute;
+  top: calc(var(--h-titlebar) + 14px);
+  right: 22px;
+  z-index: 40;
+  width: 320px;
+  padding: 14px 16px 14px;
+  border: 1px solid var(--line-dark-22);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2);
+  color: var(--text-light-90, #E9F5F3);
+  font: 500 12px/1.45 var(--font-ui);
+  animation: opmUpdateIn .35s cubic-bezier(.2, .8, .2, 1);
+}
+.opm-update[hidden] { display: none; }
+
+@keyframes opmUpdateIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.opm-update__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.opm-update__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aqua);
+  box-shadow: 0 0 8px var(--aqua);
+  animation: opmUpdatePulse 1.4s ease-in-out infinite;
+}
+.opm-update[data-phase="downloaded"] .opm-update__dot { animation: none; }
+@keyframes opmUpdatePulse { 50% { opacity: .35; } }
+
+.opm-update__kicker {
+  flex: 1;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--aqua);
+}
+.opm-update__close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  opacity: .6;
+  cursor: pointer;
+}
+.opm-update__close:hover { opacity: 1; background: var(--line-dark-hair); }
+
+.opm-update__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.opm-update__line {
+  margin: 2px 0 0;
+  opacity: .75;
+}
+
+.opm-update__bar {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--line-dark-hair);
+}
+.opm-update__bar[hidden] { display: none; }
+.opm-update__fill {
+  width: 0;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--aqua);
+  transition: width .3s linear;
+}
+
+.opm-update__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.opm-update__actions .opm-btn {
+  min-width: 0;
+  padding-inline: 12px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.opm-update__actions .opm-btn[hidden] { display: none; }
+.opm-update__go { flex: 1; }
+.opm-update__later { flex: none; }
+
+:root[data-xenodys="corrompue"] .opm-update__dot,
+:root[data-xenodys="corrompue"] .opm-update__fill { background: #F0506E; box-shadow: 0 0 8px #F0506E; }
+:root[data-xenodys="corrompue"] .opm-update__kicker { color: #F0506E; }
+
+@media (prefers-reduced-motion: reduce) {
+  .opm-update, .opm-update__dot { animation: none; }
+}
