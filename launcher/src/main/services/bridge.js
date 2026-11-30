@@ -308,9 +308,18 @@ async function setEarlyWindow(instanceDir, earlyWindow) {
   } catch {
     /* fichier absent : on le crée */
   }
-  const pattern = /^\s*earlyWindowControl\s*=.*$/m;
-  const next = pattern.test(text) ? text.replace(pattern, line) : `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`;
-  if (next === text) return;
+  const before = text;
+  // Sous Windows, NeoForge écrit ce fichier avec des fins de ligne \r\n. Une
+  // ancienne version de cette fonction (motif en `^\s*`, qui avalait le \n de la
+  // ligne précédente) y laissait un \r isolé : NeoForge refuse alors le fichier
+  // (« Invalid control character in comment ») et le jeu ne démarre plus. Un \r
+  // isolé redevient donc une fin de ligne.
+  text = text.replace(/\r(?!\n)/g, '\r\n');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  // Le motif ne franchit jamais une fin de ligne : rien que la clé, sur sa ligne.
+  const pattern = /^[ \t]*earlyWindowControl[ \t]*=[^\r\n]*/m;
+  const next = pattern.test(text) ? text.replace(pattern, line) : `${text}${text && !text.endsWith('\n') ? eol : ''}${line}${eol}`;
+  if (next === before) return;
   await fsp.mkdir(path.dirname(file), { recursive: true });
   await fsp.writeFile(file, next, 'utf8');
 }

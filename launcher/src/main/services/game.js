@@ -105,7 +105,13 @@ const VERIFY_ONLY = 'opm:verification-seule';
  * Lignes de sortie du jeu retenues dans le journal quand la console n'est pas
  * demandée : seules les anomalies méritent d'être conservées.
  */
-const GAME_PROBLEM = /\b(ERROR|SEVERE|FATAL|Exception|Caused by)\b/;
+const GAME_PROBLEM = /\b(ERROR|SEVERE|FATAL|Caused by)\b|(Exception|Error)\b/;
+/** Le début d'une trace d'erreur Java : ce qui suit (message, pile) est gardé en entier. */
+const GAME_TRACE_START = /Exception in thread|^Caused by|^[\w.$]+(Exception|Error)(:|$)/;
+/** Une ligne de pile (`at …`, `... N more`). */
+const GAME_TRACE_LINE = /^\s+(at |\.\.\. \d+ more)|^Caused by|^[\w.$]+(Exception|Error)(:|$)/;
+/** Au plus tant de lignes par trace : de quoi comprendre, sans noyer le journal. */
+const GAME_TRACE_MAX = 60;
 
 /**
  * Sous-dossiers jetables du dossier de jeu. Rien d'irremplaçable ici : journaux,
@@ -806,8 +812,20 @@ function logGameOutput(run, text) {
   for (const line of text.split(/\r?\n/)) {
     const clean = line.replace(/\s+$/, '');
     if (!clean) continue;
-    if (keep) logger.game(clean);
-    else if (GAME_PROBLEM.test(clean)) logger.warn(`Jeu : ${clean}`);
+    if (keep) {
+      logger.game(clean);
+      continue;
+    }
+    // Une trace d'erreur : la ligne qui l'annonce, puis son message et sa pile —
+    // sans eux, le journal dit qu'il y a eu une erreur, mais pas laquelle.
+    if (GAME_TRACE_START.test(clean)) run.traceLeft = GAME_TRACE_MAX;
+    if (run.traceLeft > 0 && (GAME_TRACE_START.test(clean) || GAME_TRACE_LINE.test(clean) || run.traceLeft === GAME_TRACE_MAX - 1)) {
+      run.traceLeft -= 1;
+      logger.warn(`Jeu : ${clean}`);
+      continue;
+    }
+    run.traceLeft = 0;
+    if (GAME_PROBLEM.test(clean)) logger.warn(`Jeu : ${clean}`);
   }
 }
 
