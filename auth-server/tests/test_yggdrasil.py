@@ -1121,3 +1121,64 @@ async def test_fermeture_de_session_cumule_les_durees(
         await session.commit()
 
     assert played == 1500
+
+
+# --------------------------------------------------------------------------- #
+# Modèle de bras : changer slim ↔ classic sans toucher aux pixels
+# --------------------------------------------------------------------------- #
+
+
+def _skin_png() -> bytes:
+    """Un skin 64×64 quelconque (toujours les mêmes pixels)."""
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    image.paste((200, 120, 80, 255), (8, 8, 16, 16))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def test_changing_only_the_arm_model_is_kept() -> None:
+    """Mêmes pixels, autre modèle de bras : le jeu doit recevoir le nouveau.
+
+    Le joueur qui dépose porte déjà cette image : il ne compte pas comme « autre
+    porteur » — sinon le modèle d'origine restait figé.
+    """
+    from opm_auth.services import textures
+
+    player = await create_player()
+    factory = db.get_sessionmaker()
+    async with factory() as session:
+        user = await session.get(User, player.id)
+        first = await textures.store_upload(session, user, _skin_png(), model=TextureModel.CLASSIC.value)
+        await session.commit()
+        assert first.model == TextureModel.CLASSIC.value
+    async with factory() as session:
+        user = await session.get(User, player.id)
+        again = await textures.store_upload(session, user, _skin_png(), model=TextureModel.SLIM.value)
+        await session.commit()
+        assert again.id == first.id
+        assert again.model == TextureModel.SLIM.value
+
+
+async def test_arm_model_of_a_shared_skin_is_not_changed_by_another_player() -> None:
+    """Une image portée par un autre joueur garde son modèle (on ne change pas son apparence)."""
+    from opm_auth.services import textures
+
+    one = await create_player()
+    two = await create_player(
+        email="second@exemple.fr", name="Second", mc_uuid="0" * 32, mc_name="SecondMC"
+    )
+    factory = db.get_sessionmaker()
+    async with factory() as session:
+        user = await session.get(User, one.id)
+        await textures.store_upload(session, user, _skin_png(), model=TextureModel.CLASSIC.value)
+        await session.commit()
+    async with factory() as session:
+        user = await session.get(User, two.id)
+        shared = await textures.store_upload(session, user, _skin_png(), model=TextureModel.SLIM.value)
+        await session.commit()
+        assert shared.model == TextureModel.CLASSIC.value

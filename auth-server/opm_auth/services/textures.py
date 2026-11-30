@@ -457,9 +457,18 @@ async def _find_texture(session: AsyncSession, sha256: str) -> Texture | None:
     return (await session.execute(statement)).scalars().first()
 
 
-async def _has_other_holder(session: AsyncSession, texture_id: int) -> bool:
-    """Cette texture est-elle déjà portée par au moins un joueur ?"""
-    statement = select(UserTexture.user_id).where(UserTexture.texture_id == texture_id).limit(1)
+async def _has_other_holder(session: AsyncSession, texture_id: int, user_id: int) -> bool:
+    """Cette texture est-elle déjà portée par un **autre** joueur que ``user_id`` ?
+
+    Le joueur qui dépose ne compte pas : quand il ne fait que changer de modèle de
+    bras (mêmes pixels, donc même empreinte), c'est lui qui la porte déjà — le
+    compter figerait le modèle d'origine, et le jeu garderait ses anciens bras.
+    """
+    statement = (
+        select(UserTexture.user_id)
+        .where(UserTexture.texture_id == texture_id, UserTexture.user_id != user_id)
+        .limit(1)
+    )
     return (await session.execute(statement)).first() is not None
 
 
@@ -470,6 +479,7 @@ async def _get_or_create_texture(
     kind: str,
     model: str,
     source: str,
+    user_id: int,
 ) -> Texture:
     """Retourne la ligne ``texture`` de ce contenu, en la créant au besoin.
 
@@ -479,7 +489,7 @@ async def _get_or_create_texture(
     Le modèle de bras (``classic`` / ``slim``), lui, n'est pas dans les pixels :
     un même PNG peut être porté des deux façons. Le schéma n'ayant qu'une colonne
     ``model`` par contenu (``docs/DATA.md`` §2), on ne la corrige que lorsque la
-    texture n'a **aucun autre porteur** ; sinon on garde la valeur existante
+    texture n'a **aucun autre porteur** que ``user_id`` ; sinon on garde la valeur existante
     plutôt que de changer l'apparence d'un autre joueur.
 
     Course possible, assumée : si deux joueurs déposent le **même** PNG au même
@@ -494,7 +504,7 @@ async def _get_or_create_texture(
         if (
             kind == TextureKind.SKIN.value
             and texture.model != model
-            and not await _has_other_holder(session, texture.id)
+            and not await _has_other_holder(session, texture.id, user_id)
         ):
             texture.model = model
         return texture
@@ -643,7 +653,7 @@ async def store_upload(
 
     await store_blob(stored)
     texture = await _get_or_create_texture(
-        session, stored, kind=kind, model=model, source=TextureSource.UPLOAD.value
+        session, stored, kind=kind, model=model, source=TextureSource.UPLOAD.value, user_id=user.id
     )
     await _set_active(session, user, kind, texture)
     logger.info(
@@ -720,6 +730,7 @@ async def _import_one(
         kind=kind,
         model=model,
         source=TextureSource.MOJANG_IMPORT.value,
+        user_id=user.id,
     )
     await _set_active(session, user, kind, texture)
     return texture
