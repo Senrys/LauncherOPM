@@ -2574,6 +2574,10 @@ export async function createXenodys(canvas, stage, frame) {
     frame.style.transition = 'none';
     frame.style.transform = '';
     frame.style.opacity = '0';
+    // Le calage ne remet ni sa bascule ni son orientation : sans cela, la pose
+    // de repos serait mesurée redressée et tournée (la fin du départ), et elle
+    // finirait le retour debout, de travers, au lieu de penchée sur le cadre.
+    applyTransform(c$.lean, c$.lean, 0);
     fit();
     const to = risePlacement(home);
     // Sa main gauche, contre le cadre, paume vers le ciel : elle y tient le joueur.
