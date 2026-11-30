@@ -66,6 +66,15 @@ public final class Opm {
                 event.setCanceled(true);
                 return;
             }
+            // Pas de signalement de joueurs sur OPM : aucun de ses écrans ne s'ouvre,
+            // d'où que vienne la demande (les boutons sont déjà retirés).
+            if (next instanceof net.minecraft.client.gui.screens.reporting.AbstractReportScreen<?>
+                    || next instanceof net.minecraft.client.gui.screens.reporting.ReportPlayerScreen
+                    || next instanceof net.minecraft.client.gui.screens.reporting.ReportReasonSelectionScreen
+                    || next instanceof net.minecraft.client.gui.screens.reporting.ChatSelectionScreen) {
+                event.setCanceled(true);
+                return;
+            }
             // La liste des mods : le modpack est imposé, il n'y a rien à y régler.
             if (next instanceof net.neoforged.neoforge.client.gui.ModListScreen) {
                 event.setCanceled(true);
@@ -160,6 +169,14 @@ public final class Opm {
             String k = key(b.getMessage());
             String url;
             String label;
+            if ("menu.playerReporting".equals(k)) {
+                // « Signalement de joueurs » : le même écran, sans signalement
+                // (PlayerEntryMixin) — il ne sert plus qu'à masquer un joueur.
+                b.setMessage(Component.literal("Joueurs"));
+                b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                        Component.literal("Masquer un joueur dans le tchat.")));
+                continue;
+            }
             if ("menu.sendFeedback".equals(k) || "menu.feedback".equals(k)) {
                 url = session.website;
                 label = "Site OPM";
