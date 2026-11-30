@@ -857,14 +857,10 @@ function wireCinematic(xen) {
   const scene = sceneHost
     ? createLoadingScene(sceneHost, {
         etat: () => document.documentElement.dataset.xenodys,
-        // « Réduire » : la scène s'efface, la fenêtre rend la main ; le jeu continue.
-        onDismiss: () => {
-          sceneLoaded = true;
-          hideScene().then(() => {
-            opm.window.cinematicEnd();
-            opm.window.minimize();
-          });
-        },
+        // « Réduire » : la fenêtre passe dans la barre des tâches, le jeu continue
+        // de charger ; la scène reste en place, on la retrouve en rouvrant le
+        // launcher. Elle ne s'efface qu'une fois l'écran du mod prêt.
+        onDismiss: () => opm.window.minimize(),
       })
     : null;
   let sceneExpected = false;
@@ -904,7 +900,8 @@ function wireCinematic(xen) {
     sceneLoaded = false;
     setWeaving(false);
     xen.launch(sfx, { onFlash: showScene }).then((done) => {
-      if (!done) return;
+      // Déjà conclue (le jeu a fini de charger pendant que le launcher était réduit).
+      if (!done || cineDone || phase !== 'playing') return;
       cineDone = true;
       if (sceneExpected && sceneLoaded) {
         // Le jeu a chargé avant la fin du passage : la scène n'a plus lieu d'être.
@@ -994,6 +991,12 @@ function wireCinematic(xen) {
       scene?.progress(0.4, null);
       sceneLoaded = true;
       if (cineDone) hideScene().then(endAll);
+      else if (document.hidden && phase === 'playing') {
+        // Launcher réduit : l'animation, figée tant qu'il ne se voit pas,
+        // n'attendra pas son retour — le jeu est prêt, la cinématique est finie.
+        cineDone = true;
+        hideScene().then(endAll);
+      }
     }
   });
 

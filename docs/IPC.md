@@ -15,7 +15,7 @@
 window.opm = {
   /* -------------------------------------------------- FENÊTRE (invoke/send) */
   window: {
-    minimize(): void
+    minimize(): void            // pendant la cinématique du lancement, elle continue (la scène attend)
     maximize(): void            // bascule maximiser/restaurer
     close(): void
     hide(): void

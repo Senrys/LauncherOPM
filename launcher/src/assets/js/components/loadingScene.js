@@ -43,8 +43,8 @@ export function createLoadingScene(host, { etat: etatOf, onDismiss = null }) {
   glCanvas.className = 'opm-loading__3d';
   const canvas = document.createElement('canvas');
   canvas.className = 'opm-loading__scene';
-  // Jamais prisonnier de la scène : « Réduire » (et la touche Échap) la referme
-  // et rend la main, le jeu continue de charger derrière.
+  // Jamais prisonnier de la scène : « Réduire » (et la touche Échap) réduit le
+  // launcher, le jeu continue de charger ; la scène attend qu'on le rouvre.
   const dismiss = document.createElement('button');
   dismiss.type = 'button';
   dismiss.className = 'opm-loading__reduire';

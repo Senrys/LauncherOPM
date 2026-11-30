@@ -456,10 +456,8 @@ function register(windowGetter) {
 
   /* ------------------------------------------------------------- FENÊTRE */
 
-  listen('window:minimize', () => {
-    const win = getWindow();
-    if (win) win.minimize();
-  });
+  // Pendant la cinématique, la réduction ne l'interrompt pas (game.cinematicMinimize).
+  listen('window:minimize', () => game.cinematicMinimize());
 
   listen('window:maximize', () => mainWindow.toggleMaximize());
 

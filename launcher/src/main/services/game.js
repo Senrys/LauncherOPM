@@ -1065,6 +1065,29 @@ function sceneCover() {
   mainWindow.coverScreen(true);
 }
 
+/**
+ * Le joueur réduit le launcher pendant la cinématique (« Réduire » de la scène
+ * de chargement, ou le bouton de la barre de titre) : la fenêtre passe dans la
+ * barre des tâches sans que la cinématique se termine — la scène l'attend, on y
+ * revient en rouvrant le launcher. Le premier plan est levé le temps de la
+ * réduction (il empêcherait de travailler ailleurs), et rendu à la réouverture.
+ * La fenêtre ne se masque toujours qu'à `cinematicEnd`.
+ * @returns {boolean} vrai si la cinématique était en cours
+ */
+function cinematicMinimize() {
+  const win = mainWindow.getWindow();
+  if (!win || win.isDestroyed()) return false;
+  const c = cinematic;
+  if (c && c.timer) {
+    mainWindow.setOnTop(false);
+    win.once('restore', () => {
+      if (cinematic === c) mainWindow.setOnTop(true);
+    });
+  }
+  win.minimize();
+  return Boolean(c);
+}
+
 /** Fin de la cinématique, annoncée par le renderer (ou par le délai de garde). */
 function cinematicEnd() {
   if (!cinematic) return;
@@ -1571,6 +1594,7 @@ module.exports = {
   filesStat,
   ownsTaskbar,
   cinematicEnd,
+  cinematicMinimize,
   sceneCover,
   onEvent,
 };
