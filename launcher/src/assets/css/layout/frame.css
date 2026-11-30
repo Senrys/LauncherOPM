@@ -133,10 +133,41 @@ html,
   .opm-buildline { animation: none; }
 }
 
-/* Fenêtre agrandie en mode ouvert : la marge reste, le cadre grandit. */
+/* Mode ouvert : le cadre a la taille de la maquette, en pixels CSS ; le zoom de
+   la page l'agrandit (windows/mainWindow.js). Pendant un redimensionnement, la
+   fenêtre et le zoom changent l'un après l'autre : la page est un instant
+   rognée ou bordée de vide, jamais remise en page. */
+:root[data-cadre-fixe] .opm-app {
+  right: auto;
+  bottom: auto;
+  width: var(--frame-w);
+  height: var(--frame-h);
+}
 
-/* Poignée de redimensionnement (mode ouvert seulement : une fenêtre
-   transparente ne se redimensionne pas par ses bords). */
+/* Bords et coins du cadre : on les saisit pour agrandir ou réduire le launcher
+   (components/frame.js). Invisibles, juste à l'intérieur du cadre. */
+.opm-edge {
+  position: absolute;
+  z-index: 96;
+  -webkit-app-region: no-drag;
+}
+.opm-edge[data-edge="n"], .opm-edge[data-edge="s"] { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.opm-edge[data-edge="e"], .opm-edge[data-edge="w"] { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.opm-edge[data-edge="n"] { top: 0; }
+.opm-edge[data-edge="s"] { bottom: 0; }
+.opm-edge[data-edge="e"] { right: 0; }
+.opm-edge[data-edge="w"] { left: 0; }
+.opm-edge[data-edge="ne"], .opm-edge[data-edge="nw"],
+.opm-edge[data-edge="se"], .opm-edge[data-edge="sw"] { width: 14px; height: 14px; }
+.opm-edge[data-edge="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.opm-edge[data-edge="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.opm-edge[data-edge="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.opm-edge[data-edge="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+:root:not([data-fenetre="ouvert"]) .opm-edge { display: none; }
+
+/* Poignée de redimensionnement, coin bas-droit (mode ouvert seulement : une
+   fenêtre transparente ne se redimensionne pas par ses bords natifs). Elle
+   agrandit le launcher d'un bloc, comme les bords (.opm-edge). */
 .opm-grip {
   position: absolute;
   right: 0;

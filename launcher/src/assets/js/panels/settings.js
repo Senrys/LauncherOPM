@@ -268,6 +268,8 @@ export default class SettingsPanel {
       ramMin: $('[data-el="ram-min"]', this.root),
       volume: $('[data-el="volume"]', this.root),
       volumeLabel: $('[data-bind="volume"]', this.root),
+      uiScale: $('[data-el="ui-scale"]', this.root),
+      uiScaleLabel: $('[data-bind="ui-scale"]', this.root),
       ramMax: $('[data-el="ram-max"]', this.root),
       ramNote: $('[data-el="ram-note"]', this.root),
       ramMinValues: $$('[data-bind="ram-min"]', this.root),
@@ -425,6 +427,7 @@ export default class SettingsPanel {
       'import-skin': (target) => this.importSkin(target),
       'edit-skin': (target) => this.editSkin(target),
       'remove-skin': (target) => this.removeSkin(target),
+      'ui-scale-reset': () => this.resetUiScale(),
     };
 
     for (const [name, handler] of Object.entries(actions)) {
@@ -455,6 +458,16 @@ export default class SettingsPanel {
         if (this.el.volumeLabel) this.el.volumeLabel.textContent = String(value);
         this.ctx.store.set({ volumePreview: value });
         this.save('launcher.volume', value);
+      });
+    }
+
+    // Taille de l'interface : relative à la taille automatique ; écrite après
+    // une courte pause, le launcher change d'échelle aussitôt.
+    if (this.el.uiScale) {
+      on(this.el.uiScale, 'input', () => {
+        const value = Number(this.el.uiScale.value);
+        this.paintUiScale(value / 100);
+        this.save('launcher.ui_scale', value / 100);
       });
     }
 
@@ -511,6 +524,23 @@ export default class SettingsPanel {
    * @param {string} key chemin pointé dans `LauncherConfig`
    * @param {*} value
    */
+  /** Le libellé de la taille de l'interface : « Automatique », ou le pourcentage choisi. */
+  paintUiScale(user) {
+    if (!this.el.uiScaleLabel) return;
+    this.el.uiScaleLabel.textContent = typeof user === 'number' ? `${Math.round(user * 100)} %` : 'Automatique';
+  }
+
+  /** « Réinitialiser » : taille automatique, au centre de l'écran. */
+  resetUiScale() {
+    if (this.el.uiScale) this.el.uiScale.value = '100';
+    this.paintUiScale(null);
+    // Une valeur en attente ne doit pas repasser derrière.
+    if (this.pendingPatch?.launcher) delete this.pendingPatch.launcher.ui_scale;
+    this.ctx.opm.window.resetPlacement();
+    const config = this.ctx.store.get().config;
+    if (config?.launcher) this.ctx.store.set({ config: { ...config, launcher: { ...config.launcher, ui_scale: null } } });
+  }
+
   save(key, value) {
     this.pendingPatch = mergePatch(this.pendingPatch ?? {}, patchPath(key, value));
 
@@ -564,6 +594,12 @@ export default class SettingsPanel {
       const volume = config.launcher?.volume ?? 40;
       this.el.volume.value = String(volume);
       if (this.el.volumeLabel) this.el.volumeLabel.textContent = String(volume);
+    }
+
+    if (this.el.uiScale && !isEditing(this.el.uiScale)) {
+      const user = config.launcher?.ui_scale ?? null;
+      this.el.uiScale.value = String(Math.round((user ?? 1) * 100));
+      this.paintUiScale(user);
     }
 
     if (this.el.jvmArgs && !isEditing(this.el.jvmArgs)) {

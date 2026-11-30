@@ -6,7 +6,7 @@
  * apparaîtrait un instant collé aux bords d'une fenêtre transparente.
  *
  * Le processus principal (windows/mainWindow.js) transmet le mode dans
- * l'adresse de la page : `?fenetre=ouvert&mt=72&mr=300&mb=56&ml=96`, ou
+ * l'adresse de la page : `?fenetre=ouvert&mt=72&mr=440&mb=56&ml=96&fw=1280&fh=764`, ou
  * `?fenetre=compact`. On en tire `<html data-fenetre="…">` et les variables CSS
  * `--frame-mt/mr/mb/ml` (layout/frame.css). Tout le reste — clics traversants,
  * poignée, décor — vit dans les modules (components/frame.js, surround.js).
@@ -26,4 +26,15 @@
     if (!(value >= 0 && value <= 600)) value = 0;
     root.style.setProperty('--frame-' + key, value + 'px');
   });
+
+  // La taille du cadre, en pixels de la maquette : fixe. C'est le zoom de la
+  // page qui agrandit le launcher (windows/mainWindow.js) ; pendant un
+  // redimensionnement, la page n'est jamais remise en page.
+  var fw = parseInt(params.get('fw'), 10);
+  var fh = parseInt(params.get('fh'), 10);
+  if (fw >= 600 && fw <= 4000 && fh >= 400 && fh <= 3000) {
+    root.style.setProperty('--frame-w', fw + 'px');
+    root.style.setProperty('--frame-h', fh + 'px');
+    root.dataset.cadreFixe = '';
+  }
 })();

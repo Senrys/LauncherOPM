@@ -114,12 +114,17 @@ const opm = {
     drag: (phase) => ipcRenderer.send('window:drag', phase === 'start' ? 'start' : 'end'),
     /** Mode ouvert : laisser passer les clics de la marge vide jusqu'au bureau. */
     setPassthrough: (passthrough) => ipcRenderer.send('window:passthrough', passthrough === true),
-    /** Mode ouvert : nouvelle taille du cadre du launcher, en pixels. */
-    resizeFrame: (width, height) =>
-      ipcRenderer.send('window:resize-frame', {
-        width: assertNumber(width, 'width'),
-        height: assertNumber(height, 'height'),
-      }),
+    /**
+     * Mode ouvert : début (`'start'`, avec le bord ou le coin saisi : n, s, e, w,
+     * ne, nw, se, sw) ou fin (`'end'`) d'un redimensionnement du cadre.
+     */
+    resize: (phase, edge) =>
+      ipcRenderer.send('window:resize', phase === 'start' ? 'start' : 'end', typeof edge === 'string' ? edge : ''),
+    /** L'échelle courante : `{scale, base, user, mode}`. */
+    scale: () => call('window:scale'),
+    onScaleChange: (cb) => subscribe('window:scale', cb, 'onScaleChange'),
+    /** Taille automatique, au centre de l'écran. */
+    resetPlacement: () => ipcRenderer.send('window:reset-placement'),
     onMaximizeChange: (cb) => subscribe('window:maximized', cb, 'onMaximizeChange'),
     /** -1 éteint la barre de progression, 2 la met en indéterminé, sinon un ratio 0 → 1. */
     setProgress: (ratio) => ipcRenderer.send('window:progress', assertNumber(ratio, 'ratio')),

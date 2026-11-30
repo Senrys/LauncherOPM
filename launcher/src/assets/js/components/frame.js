@@ -11,7 +11,8 @@
  *      revient sur le cadre, on reprend la main.
  *
  *   2. **Redimensionnement.** Une fenêtre transparente ne se redimensionne pas
- *      par ses bords : le launcher dessine sa poignée, en bas à droite du cadre.
+ *      par ses bords natifs : les bords et les coins du cadre, et sa poignée,
+ *      changent l'échelle du launcher (il garde ses proportions).
  *
  *   3. **Déplacement.** Les zones de déplacement natives ne transmettent pas
  *      les mouvements de souris : on les retire, et le glisser de la barre de
@@ -32,7 +33,7 @@ export function isOpen() {
 
 /**
  * Branche le cadre. Sans effet en mode compact.
- * @param {{setPassthrough: Function, resizeFrame: Function}} win  `opm.window`
+ * @param {{setPassthrough: Function, resize: Function, drag: Function, maximize: Function}} win  `opm.window`
  */
 export function wireFrame(win) {
   if (!isOpen()) return;
@@ -97,48 +98,46 @@ export function wireFrame(win) {
     if (bar && !event.target.closest(NOT_DRAG)) win.maximize();
   });
 
-  /* ------------------------------------------------------------ poignée */
+  /* ------------------------------------------------- redimensionnement */
 
-  if (!grip) return;
-  let start = null;
-  let pending = null;
-  let frameRequest = 0;
+  // Les bords et les coins du cadre, et la poignée (coin bas-droit) : on les
+  // saisit pour agrandir ou réduire le launcher. Il garde ses proportions — tout
+  // grandit d'un bloc — et c'est le processus principal qui suit le curseur
+  // (mainWindow.resizeStart), comme pour le déplacement.
+  for (const edge of ['n', 's', 'e', 'w', 'ne', 'nw', 'sw']) {
+    const zone = document.createElement('div');
+    zone.className = 'opm-edge';
+    zone.dataset.edge = edge;
+    zone.dataset.hit = '';
+    zone.setAttribute('aria-hidden', 'true');
+    frame.appendChild(zone);
+  }
+  if (grip) grip.dataset.edge = 'se';
 
-  const flush = () => {
-    frameRequest = 0;
-    if (!pending) return;
-    win.resizeFrame(pending.width, pending.height);
-    pending = null;
+  let resizing = null;
+  const stopResize = (event) => {
+    if (!resizing) return;
+    const { target, pointerId } = resizing;
+    resizing = null;
+    dragging = false;
+    delete target.dataset.dragging;
+    if (event && target.hasPointerCapture?.(pointerId)) target.releasePointerCapture(pointerId);
+    win.resize('end');
   };
-
-  grip.addEventListener('pointerdown', (event) => {
+  document.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    const target = event.target.closest?.('.opm-edge, [data-el="grip"]');
+    if (!target || !target.dataset.edge) return;
     event.preventDefault();
+    event.stopPropagation();
     dragging = true;
     setPassing(false);
-    grip.setPointerCapture(event.pointerId);
-    grip.dataset.dragging = '';
-    const rect = frame.getBoundingClientRect();
-    start = { x: event.screenX, y: event.screenY, width: rect.width, height: rect.height };
-  });
-
-  grip.addEventListener('pointermove', (event) => {
-    if (!start) return;
-    pending = {
-      width: start.width + (event.screenX - start.x),
-      height: start.height + (event.screenY - start.y),
-    };
-    if (!frameRequest) frameRequest = requestAnimationFrame(flush);
-  });
-
-  const stop = (event) => {
-    if (!start) return;
-    start = null;
-    dragging = false;
-    delete grip.dataset.dragging;
-    if (grip.hasPointerCapture?.(event.pointerId)) grip.releasePointerCapture(event.pointerId);
-    flush();
-  };
-  grip.addEventListener('pointerup', stop);
-  grip.addEventListener('pointercancel', stop);
+    target.setPointerCapture?.(event.pointerId);
+    target.dataset.dragging = '';
+    resizing = { target, pointerId: event.pointerId };
+    win.resize('start', target.dataset.edge);
+  }, true);
+  document.addEventListener('pointerup', stopResize);
+  document.addEventListener('pointercancel', stopResize);
+  window.addEventListener('blur', () => stopResize(null));
 }

@@ -494,13 +494,16 @@ function register(windowGetter) {
   // Mode ouvert : la marge transparente laisse passer les clics jusqu'au bureau.
   listen('window:passthrough', (passthrough) => mainWindow.setPassthrough(passthrough === true));
 
-  // Mode ouvert : la poignée dessinée par le launcher redimensionne son cadre.
-  listen('window:resize-frame', (size) => {
-    if (!size || typeof size !== 'object') return;
-    const { width, height } = size;
-    if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-    mainWindow.resizeFrame(width, height);
+  // Mode ouvert : un bord ou un coin du cadre saisi — le launcher change
+  // d'échelle, proportions gardées (mainWindow.resizeStart).
+  const EDGES = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']);
+  listen('window:resize', (phase, edge) => {
+    if (phase === 'start' && EDGES.has(edge)) mainWindow.resizeStart(edge);
+    else mainWindow.resizeEnd();
   });
+  // Taille de l'interface : l'échelle courante, et « Réinitialiser ».
+  handle('window:scale', () => mainWindow.currentScale());
+  listen('window:reset-placement', () => mainWindow.resetPlacement());
 
   // -1 = barre de progression éteinte, 2 = indéterminée, sinon un ratio 0 → 1.
   listen('window:progress', (ratio) => {
@@ -596,7 +599,10 @@ function register(windowGetter) {
   handle('config:get', () => store.getConfig());
   handle('config:set', (patch) => {
     const before = store.getConfig().launcher.window_open;
+    const scaleBefore = store.getConfig().launcher.ui_scale;
     const saved = store.setConfig(needObject(patch, 'patch'));
+    // Taille de l'interface : appliquée aussitôt.
+    if (saved?.launcher && saved.launcher.ui_scale !== scaleBefore) mainWindow.setUserScale(saved.launcher.ui_scale);
     // Ouvert ou compact se décide à la création de la fenêtre : on la recrée,
     // juste après avoir répondu au renderer qui va disparaître.
     // Pas pendant une partie : le changement prendra effet au prochain démarrage.

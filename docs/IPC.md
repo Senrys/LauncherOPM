@@ -22,6 +22,9 @@ window.opm = {
     show(): void
     isMaximized(): Promise<boolean>
     onMaximizeChange(cb: (max: boolean) => void): () => void
+    scale(): Promise<{scale: number, base: number, user: number, mode: 'ouvert'|'compact'}>
+    onScaleChange(cb: (info) => void): () => void
+    resetPlacement(): void
     setProgress(ratio: number): void   // -1 = off, 2 = indéterminé
   },
   // `setProgress` a **un seul pilote à la fois**. Pendant une préparation, une vérification
@@ -148,6 +151,7 @@ type LauncherConfig = {
     ambiance: boolean             // musique de Xenodys, composée en direct (components/ambiance.js)
     sfx: boolean                  // sons de l'interface (components/sfx.js)
     window_open: boolean          // fenêtre ouverte : décor et Xenodys autour du cadre
+    ui_scale: number | null       // taille de l'interface, relative à l'automatique (0,5 → 2,5) ; null = automatique
     volume: number                // 0–100, pas de 5
     auto_launch: boolean          // case « LANCEMENT AUTO » de la barre du bas
     download_multi: number        // téléchargements simultanés (défaut 5)
@@ -229,8 +233,21 @@ Xenodys occupe la marge (windows/mainWindow.js, layout/frame.css).
 | Méthode | Canal | Rôle |
 |---|---|---|
 | `window.setPassthrough(bool)` | `window:passthrough` | La marge vide laisse passer les clics jusqu'au bureau (`setIgnoreMouseEvents`, mouvements toujours transmis). Sans effet en mode compact. |
-| `window.resizeFrame(w, h)` | `window:resize-frame` | Nouvelle taille du cadre (poignée dessinée par le launcher), bornée par 1100 × 700 et par l'écran. |
-| `window.maximize()` | `window:maximize` | En mode ouvert, le cadre prend toute la zone de travail ; `window:maximized` est émis comme en mode compact. |
+| `window.resize(phase, edge)` | `window:resize` | `'start'` avec le bord ou le coin saisi (`n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`), puis `'end'`. Le processus principal suit le curseur : le launcher change d'**échelle**, proportions gardées, bord opposé immobile. À la fin, le choix est retenu (`launcher.ui_scale`). |
+| `window.maximize()` | `window:maximize` | En mode ouvert, la plus grande échelle qui tient à l'écran, décor et Xenodys compris (centré) ; `window:maximized` est émis comme en mode compact. |
+| `window.scale()` | `window:scale` (invoke) | `{scale, base, user, mode}` : échelle courante (zoom de la page), automatique de l'écran, choix du joueur (1 = automatique). |
+| `window.onScaleChange(cb)` | `window:scale` (→ renderer) | Même objet, à chaque changement d'échelle (réglage, bords, autre écran). |
+| `window.resetPlacement()` | `window:reset-placement` | Taille automatique (`launcher.ui_scale = null`), au centre de l'écran. |
+
+**L'échelle.** La page garde la mise en page de la maquette (cadre 1280 × 764 et
+sa marge, en pixels CSS, taille fixe : `?fw=…&fh=…`) ; le zoom de Chromium
+l'agrandit d'un bloc. Échelle = automatique (le launcher, décor compris, remplit
+au plus 96 % de la zone de travail de son écran) × `launcher.ui_scale`. Sur un
+petit écran, la marge puis le cadre se resserrent à l'échelle 1, comme avant. En
+mode compact, le zoom suit la taille de la fenêtre (la maquette la remplit).
+La place du launcher est retenue dans `window-state.json` (dossier de données) ;
+il rouvre sur le même écran, ou sur celui de la souris, et suit l'échelle d'un
+autre écran quand on l'y dépose.
 
 | `window.sceneCover()` | `window:scene-cover` | La scène de chargement est opaque : la fenêtre (mode ouvert) s'étend à tout l'écran, au-dessus des fenêtres plein écran, le temps que le jeu charge. Rendue à sa place à `cinematicEnd`. |
 | `window.cinematicEnd()` | `window:cinematic-end` | La cinématique du lancement est jouée. Elle commence sur `prepare` (clic sur JOUER), l'orbe attend la fin de la préparation, le passage s'ouvre sur `launching`. Dès `launching`, la fenêtre passe au premier plan (le jeu s'ouvre derrière elle) ; elle n'est masquée, puis rendue au rang commun, qu'à cet appel, ou après 7 s. |
@@ -260,7 +277,7 @@ Nommage : `domaine:action`. Tout ce qui renvoie une valeur utilise `invoke/handl
 ```
 window:minimize      window:maximize        window:close        window:hide
 window:show          window:is-maximized    window:progress     window:maximized (→ renderer)
-window:passthrough   window:resize-frame
+window:passthrough   window:resize        window:scale        window:reset-placement
 
 app:version          app:platform           app:open-external   app:open-path
 app:game-dir         app:memory             app:pick-java       app:panel

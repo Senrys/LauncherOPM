@@ -84,6 +84,9 @@ const DEFAULT_CONFIG = deepFreeze({
     // Fenêtre « ouverte » : transparente, avec le décor de Xenodys autour du
     // cadre (windows/mainWindow.js). Ignoré là où ce n'est pas possible.
     window_open: true,
+    // Taille de l'interface, relative à la taille automatique (selon l'écran) :
+    // `null` = automatique (windows/mainWindow.js).
+    ui_scale: null,
   },
 });
 
@@ -134,6 +137,12 @@ function clampInt(value, min, max, fallback) {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+/** Taille de l'interface : un nombre entre 0,5 et 2,5, ou `null` (automatique). */
+function toScaleOrNull(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return Math.round(Math.min(2.5, Math.max(0.5, value)) * 100) / 100;
 }
 
 function toBool(value, fallback) {
@@ -253,6 +262,7 @@ function normalizeConfig(input, pinned = null) {
       volume: clampInt(launcher.volume, VOLUME_MIN, VOLUME_MAX, DEFAULT_CONFIG.launcher.volume),
       auto_launch: toBool(launcher.auto_launch, DEFAULT_CONFIG.launcher.auto_launch),
       window_open: toBool(launcher.window_open, DEFAULT_CONFIG.launcher.window_open),
+      ui_scale: toScaleOrNull(launcher.ui_scale),
       download_multi: clampInt(
         launcher.download_multi,
         DOWNLOAD_MULTI_MIN,

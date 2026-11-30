@@ -25,8 +25,10 @@
    `role="button"` + `tabindex="0"` + gestion `Enter`/`Espace`.
    Les onglets utilisent `role="tab"` / `aria-selected`. Focus visible partout
    (`:focus-visible { box-shadow: var(--sh-focus) }`).
-8. La fenêtre est **redimensionnable** (min 1100 × 700). La maquette est calée sur
-   1280 × 764 : les hauteurs fixes (46 / 96) restent fixes, le reste est fluide.
+8. La fenêtre est **redimensionnable**. La maquette est calée sur 1280 × 764 : le
+   launcher est agrandi ou réduit d'un bloc (zoom de la page, 70 % à 300 %), selon
+   l'écran et le réglage « Taille de l'interface » ; à l'intérieur, les hauteurs fixes
+   (46 / 96) restent fixes, le reste est fluide (min 1100 × 700 en pixels de maquette).
    `.opm-news` passe de `flex: 0 0 620px` à `flex: 1 1 480px; min-width: 420px` sous 1240 px.
 
 ---

@@ -172,6 +172,10 @@ launcher : « Chargement animé par Xenodys ».
   décor en pixel art (`components/surround.js`) : nappe sombre tramée, circuits (ou
   fissures), cubes, bords du cadre qui s'effritent. Les clics sur la marge vide traversent
   jusqu'au bureau. Sinon, mode compact : la fenêtre classique.
+- **Taille** : le launcher entier (cadre, décor, Xenodys) est agrandi d'un bloc selon
+  l'écran — zoom de la page, mise en page de la maquette inchangée — et se
+  redimensionne par les bords et les coins du cadre, proportions gardées ; réglage
+  « Taille de l'interface » dans Paramètres → Launcher (`docs/IPC.md`, « L'échelle »).
 - **Xenodys elle-même** (`components/xenodys3d.js`) : la Tisseuse (modèle de `xenodys/tisseuse/`,
   mouvements calculés dans `components/tisseuse.js`), immense, les ailes un peu repliées,
   courbée derrière le launcher (`lean` / `corrupted_lean`), le bas du corps caché par lui ;

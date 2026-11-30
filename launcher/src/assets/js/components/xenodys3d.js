@@ -3359,6 +3359,11 @@ export async function createXenodys(canvas, stage, frame) {
     viewer.renderPaused = document.hidden;
   };
   document.addEventListener('visibilitychange', onVisibility);
+  // L'échelle du launcher a changé (zoom de la page) : la définition suit.
+  const onScale = () => {
+    viewer.pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+  };
+  window.addEventListener('opm:scale', onScale);
 
   return {
     viewer,
@@ -3394,6 +3399,7 @@ export async function createXenodys(canvas, stage, frame) {
       observer.disconnect();
       sizer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('opm:scale', onScale);
       handGlowMat.dispose();
       for (const batch of [...Object.values(batches), ringBatch]) batch.geometry.dispose();
       for (const tex of tileTex.values()) tex.dispose();

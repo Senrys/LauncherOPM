@@ -556,6 +556,20 @@
 
       <div class="opm-row">
         <div class="opm-row__text">
+          <p class="opm-row__title">Taille de l'interface</p>
+          <p class="opm-row__desc">Le launcher s'adapte à ton écran. Agrandis-le ou réduis-le ici, ou en tirant ses bords et ses coins : tout garde ses proportions, Xenodys comprise. Réinitialiser le remet à la taille automatique, au centre de l'écran.</p>
+        </div>
+        <button type="button" class="opm-btn opm-btn--outline" data-action="ui-scale-reset">RÉINITIALISER</button>
+      </div>
+
+      <div class="opm-ram__slider opm-volume">
+        <label for="opm-ui-scale">Taille<span data-bind="ui-scale">Automatique</span></label>
+        <input type="range" id="opm-ui-scale" min="70" max="150" step="5"
+               data-el="ui-scale" data-key="launcher.ui_scale">
+      </div>
+
+      <div class="opm-row">
+        <div class="opm-row__text">
           <p class="opm-row__title">Mises à jour automatiques</p>
           <p class="opm-row__desc">Télécharge les correctifs dès l'ouverture du launcher.</p>
         </div>

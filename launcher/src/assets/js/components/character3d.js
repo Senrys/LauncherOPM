@@ -105,6 +105,11 @@ export function createCharacter(canvas, { width, height, zoom = 0.86 }) {
   if (!lib) throw new Error('skinview3d absent');
 
   const viewer = new lib.SkinViewer({ canvas, width, height });
+  // L'échelle du launcher a changé (zoom de la page) : la définition suit.
+  const onScale = () => {
+    viewer.pixelRatio = window.devicePixelRatio || 1;
+  };
+  window.addEventListener('opm:scale', onScale);
   viewer.fov = 40;
   viewer.zoom = zoom * PLATFORM_SCALE;
   viewer.autoRotate = false;
@@ -443,6 +448,7 @@ export function createCharacter(canvas, { width, height, zoom = 0.86 }) {
     dispose() {
       if (live === handle) live = null;
       etatObserver.disconnect();
+      window.removeEventListener('opm:scale', onScale);
       platform.dispose();
       jar.dispose();
       viewer.dispose();

@@ -709,6 +709,11 @@ class SkinEditor {
     try {
       const lib = window.skinview3d;
       this.viewer = new lib.SkinViewer({ canvas: this.preview, width: 260, height: 300 });
+      // L'échelle du launcher a changé (zoom de la page) : la définition suit.
+      this.onScale ??= () => {
+        if (this.viewer) this.viewer.pixelRatio = window.devicePixelRatio || 1;
+      };
+      window.addEventListener('opm:scale', this.onScale);
       this.viewer.fov = 40;
       this.viewer.zoom = 1.05;
       this.viewer.animation = new lib.IdleAnimation();
@@ -775,6 +780,7 @@ class SkinEditor {
     this.settled = true;
     for (const off of this.offs) off();
     this.offs = [];
+    if (this.onScale) window.removeEventListener('opm:scale', this.onScale);
     if (this.viewer) {
       try {
         this.viewer.dispose();

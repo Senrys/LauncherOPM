@@ -730,6 +730,7 @@ async function start() {
   wireStaticActions();
   wireMainProcessEvents();
   wireXenodys();
+  wireScale();
   wireOpenWindow();
   wireAmbiance();
   wireSfx();
@@ -1140,6 +1141,49 @@ function wireLab() {
         }
       });
   }
+}
+
+/**
+ * L'échelle du launcher (windows/mainWindow.js) : la page est zoomée d'un bloc.
+ *
+ * - Le rapport de pixels change avec le zoom : les rendus 3D et les canevas
+ *   reprennent la bonne définition (`opm:scale`, puis `resize`), une fois le
+ *   geste posé — pas à chaque pas d'un redimensionnement.
+ * - Un redimensionnement par les bords retient un nouveau choix du joueur
+ *   (`launcher.ui_scale`) : la configuration est relue, le réglage suit.
+ */
+function wireScale() {
+  let timer = 0;
+  const settle = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      window.dispatchEvent(new Event('opm:scale'));
+      window.dispatchEvent(new Event('resize'));
+    }, 180);
+  };
+  const watch = () => {
+    const query = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    query?.addEventListener('change', () => {
+      settle();
+      watch();
+    }, { once: true });
+  };
+  watch();
+
+  let lastUser;
+  const apply = (info) => {
+    if (!info || typeof info !== 'object') return;
+    store.set({ windowScale: Object.freeze({ ...info }) });
+    if (info.user === lastUser) return;
+    const first = lastUser === undefined;
+    lastUser = info.user;
+    if (first) return;
+    opm.config.get().then((config) => {
+      if (config) store.set({ config });
+    }).catch(() => {});
+  };
+  opm.window.onScaleChange?.(apply);
+  opm.window.scale?.().then(apply).catch(() => {});
 }
 
 /**
