@@ -4,6 +4,7 @@
   "package": "fr.onepieceminecraft.opm.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ConnectScreenAccessor",
     "DisconnectedScreenAccessor",
     "GuiGraphicsMixin",
     "LoadingOverlayAccessor",
@@ -11,6 +12,7 @@
     "MusicManagerMixin",
     "MusicMixin",
     "PlayerEntryMixin",
+    "ReceivingLevelScreenMixin",
     "ScreenMixin"
   ],
   "injectors": {

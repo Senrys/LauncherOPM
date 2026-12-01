@@ -116,7 +116,10 @@ qui l'installe lui-même dans le jeu) se passent le relais sans que rien ne se v
    Échap, Espace, Entrée).
 4. **La musique** du launcher ne s'arrête pas : elle continue, fenêtre masquée, jusqu'à
    ce que le jeu la reprenne (`[OPM:MUSIC]`) — les mêmes compositions, enregistrées par
-   `xenodys/musique/` — dans tous les menus.
+   `xenodys/musique/` — dans tous les menus. Elle se tait dès le clic sur « Rejoindre One
+   Piece Minecraft » (ou dès l'écran de connexion) et ne revient qu'à l'écran titre.
+   La connexion s'affiche dans le champ de force, avec un pourcentage au centre (par étapes :
+   serveur, identification, chiffrement, entrée dans le monde, terrain).
 5. **L'écran titre** (après une déconnexion, ou sans connexion directe) : le menu à
    gauche (rejoindre One Piece Minecraft — seul serveur possible —, options, mods,
    quitter ; statut du serveur, journal de bord) ; à droite, le joueur sur son socle et

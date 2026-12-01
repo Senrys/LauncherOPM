@@ -250,8 +250,9 @@ public final class OpmTitleScreen extends Screen {
         switch (i) {
             case 0 -> {
                 if (joining) return;
-                // Elle tend la main, puis le serveur.
+                // Elle tend la main, puis le serveur. La musique s'arrête dès le clic.
                 joining = true;
+                OpmMusic.hush();
                 greetAt = t;
             }
             case 1 -> minecraft.setScreen(new OptionsScreen(this, minecraft.options));

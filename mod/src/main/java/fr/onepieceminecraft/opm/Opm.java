@@ -47,6 +47,16 @@ public final class Opm {
         fr.onepieceminecraft.opm.client.Signal.send("hello", "mod OPM chargé");
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Opening.class, event -> {
             Screen next = event.getNewScreen();
+            // La connexion au serveur : musique coupée, champ de force ouvert, jusqu'à
+            // l'arrivée dans le monde ; de retour à l'écran titre, tout reprend.
+            if (next instanceof ConnectScreen) {
+                fr.onepieceminecraft.opm.client.OpmMusic.hush();
+                ConnectFx.begin();
+            } else if (next instanceof TitleScreen || next instanceof OpmTitleScreen
+                    || next instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
+                fr.onepieceminecraft.opm.client.OpmMusic.resume();
+                ConnectFx.end();
+            }
             // L'écran titre d'OPM ; et ni solo ni liste de serveurs : on ne joue
             // que sur One Piece Minecraft, depuis le launcher.
             if (next instanceof net.minecraft.client.gui.screens.DisconnectedScreen lost) {
@@ -92,7 +102,7 @@ public final class Opm {
             }
             if (event.getScreen() instanceof net.minecraft.client.gui.screens.options.OptionsScreen) lockResourcePacks(event);
         });
-        // L'écran de connexion : le joueur se défait en pixels vers l'orbe.
+        // L'écran de connexion : le champ de force et son pourcentage.
         NeoForge.EVENT_BUS.addListener(ScreenEvent.BackgroundRendered.class, event -> {
             if (event.getScreen() instanceof ConnectScreen) ConnectFx.render(event.getScreen(), event.getGuiGraphics());
         });
@@ -104,6 +114,7 @@ public final class Opm {
             fr.onepieceminecraft.opm.client.AntiCheat.onJoin();
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> {
+            ConnectFx.end();
             WorldXenodys.onLogout();
             fr.onepieceminecraft.opm.client.AntiCheat.onLeave();
         });
@@ -112,6 +123,7 @@ public final class Opm {
                 fr.onepieceminecraft.opm.client.ServerCalls::onChat);
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> {
             WorldXenodys.onClientTick();
+            ConnectFx.tick();
             fr.onepieceminecraft.opm.client.DebugShots.worldTick();
         });
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, event -> {
