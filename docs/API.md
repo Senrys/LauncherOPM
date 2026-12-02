@@ -199,6 +199,45 @@ Erreurs : `403 {"error":"microsoft_required"}`, `403 {"error":"banned","until":�
 `kind` d'une news ∈ `news | event | update`. Le format `instances` est **volontairement
 identique** à celui de l'ancien launcher pour rester compatible `minecraft-java-core`.
 
+### 1.6 Gigots en jeu — contrat Gigots v1
+
+`users.gigot` est le **seul** solde (`NULL` = 0). Le site le crédite (achats Stripe), le
+serveur de jeu (mod OPMCustom) le lit, le débite et le crédite ici ; le launcher et le mod OPM
+ne font que l'afficher. Contrat complet : `OPMCustom/docs/CONTRAT-GIGOTS.md`.
+
+**Lecture par le joueur** (jeton de jeu, comme `/game/report`) :
+
+| Méthode | Chemin | Réponse |
+|---|---|---|
+| `GET` | `/api/v1/game/gigots` | `{solde, page_achat}` — `page_achat` : `OPM_GIGOTS_PURCHASE_URL`, sinon l'accueil du site (la boutique y est un panneau) ; aucune route ne débite ni ne crédite avec un jeton de joueur |
+
+Le launcher lit aussi le solde dans `/auth/me` (`profile.gigots`).
+
+**Serveur de jeu** — en-têtes `X-OPM-Cle-Serveur` (une des clés de `OPM_GAME_SERVER_KEYS`,
+≥ 32 caractères, comparée en temps constant ; vide = routes fermées, 503) et `X-OPM-Serveur`
+(nom du serveur, gardé dans le journal). `{uuid}` : UUID Minecraft, 32 hexadécimaux (tirets
+acceptés).
+
+| Méthode | Chemin | Corps → réponse |
+|---|---|---|
+| `GET` | `/api/v1/serveur/gigots/{uuid}` | → `{uuid, pseudo, solde}` |
+| `POST` | `/api/v1/serveur/gigots/{uuid}/debit` | `{operation, montant, raison, detail?}` → `{operation, solde, deja_faite}` |
+| `POST` | `/api/v1/serveur/gigots/{uuid}/credit` | idem, sans contrôle de solde |
+| `GET` | `/api/v1/serveur/gigots/{uuid}/journal?limite=50&avant=<id>` | → `{operations: [{id, operation, sens, montant, solde_apres, raison, detail, serveur, cree_le}]}`, récentes d'abord |
+
+- `operation` : clé d'unicité (1-64 car. `[A-Za-z0-9:_-]`) tirée par le serveur de jeu et
+  renvoyée telle quelle à chaque nouvel essai. Déjà appliquée avec les mêmes joueur, sens et
+  montant → `deja_faite: true`, rien ne change ; sinon `409 operation_conflit`.
+- `montant` : entier de 1 à 1 000 000 ; `raison` 1-64 car. ; `detail` 0-200 car.
+- Le retrait est une seule instruction conditionnelle (`… WHERE coalesce(gigot,0) >= n`) :
+  le solde ne passe jamais sous zéro. Solde et journal (`jeu_gigots_operations`) sont validés
+  dans la même transaction.
+- Erreurs **au format du contrat** `{"erreur", "message"}` (pas `{"error", …}`) :
+  `400 requete_invalide`, `401 cle_invalide`, `404 joueur_non_lie`,
+  `409 solde_insuffisant` (avec `solde`), `409 operation_conflit`, `423 compte_bloque`
+  (sanction en cours, débit et crédit), `429 trop_de_requetes` (`Retry-After`),
+  `503 indisponible`. Une 500 ou un délai dépassé = résultat inconnu : rejouer la même clé.
+
 ---
 
 ## 2. API Yggdrasil — `/yggdrasil`

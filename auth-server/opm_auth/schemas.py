@@ -314,6 +314,8 @@ class UserProfileOut(ApiModel):
     niveau: int | None = None
     #: ``users.tempsdejeu``, en secondes.
     temps_de_jeu_s: int = Field(default=0, ge=0)
+    #: ``users.gigot`` (``NULL`` = 0) : le solde de Gigots, affiché seulement.
+    gigots: int = Field(default=0, ge=0)
 
     @classmethod
     def from_user(cls, user: Any, *, iles_tenues: int = 0) -> UserProfileOut:
@@ -336,6 +338,7 @@ class UserProfileOut(ApiModel):
             berry=user.berry,
             niveau=user.niveaubase,
             temps_de_jeu_s=max(0, int(user.tempsdejeu or 0)),
+            gigots=max(0, int(getattr(user, "gigot", 0) or 0)),
         )
 
 
@@ -621,6 +624,14 @@ class AntiCheatOut(ApiModel):
     reasons: list[str] = []
     extra: list[str] = []
     modified: list[str] = []
+
+
+class GigotsOut(ApiModel):
+    """Le solde de Gigots du joueur, en lecture seule (contrat Gigots v1)."""
+
+    solde: int = Field(ge=0)
+    #: Page d'achat du site, à ouvrir dans le navigateur.
+    page_achat: str
 
 
 class ArriveeOut(ApiModel):

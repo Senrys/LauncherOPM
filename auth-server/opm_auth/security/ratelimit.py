@@ -199,6 +199,10 @@ def _build_rules() -> dict[str, Rule]:
         "game.report.account": Rule(120, 3_600, scope="account"),
         "game.arrivee.account": Rule(60, 3_600, scope="account"),
         "donations.checkout.account": Rule(10, 3_600, scope="account"),
+        "game.gigots.account": Rule(240, 3_600, scope="account"),
+        # Le serveur de jeu : une clé fausse compte, une bonne passe large.
+        "serveur.cle.ip": Rule(20, 600, scope="ip", fail_open=False),
+        "serveur.gigots.ip": Rule(3_000, 60, scope="ip"),
     }
 
 

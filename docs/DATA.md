@@ -288,6 +288,7 @@ Le launcher n'est pas un consommateur passif. Il enrichit le profil que le site 
 | Rattachement Microsoft | `auth_mc_link` + import du skin dans `texture` / `user_texture` |
 | Re-vérification de possession | `auth_mc_link.verified_at`, `expires_at`, `minecraft_username` |
 | Toutes les 20 s (tâche de fond) | `statistiques.joueurs_en_ligne`, `record_joueurs`, `record_date` |
+| Gigots dépensés ou reçus en jeu (serveur de jeu, `/api/v1/serveur/gigots`) | `users.gigot` ± montant (instruction atomique) + une ligne dans `jeu_gigots_operations` (table du site, créée par son script `migration_jeu_gigots.sql`) |
 
 Les colonnes RP (`prime`, `berry`, `niveau*`, `faction`, `equipage`…) restent la propriété du
 serveur Minecraft et du site — le launcher les **lit** pour l'affichage, jamais l'inverse.

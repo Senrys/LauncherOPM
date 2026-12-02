@@ -256,6 +256,16 @@ class Settings(BaseSettings):
     #: serveur-ci).
     site_url: str = "https://onepieceminecraft.fr"
 
+    # ------------------------------------------------------------- 11a. Gigots
+    #: Clés secrètes du serveur de jeu pour ``/api/v1/serveur/gigots`` (en-tête
+    #: ``X-OPM-Cle-Serveur``), séparées par des virgules — deux le temps d'une
+    #: rotation. Une clé de moins de 32 caractères est ignorée. Vide = routes
+    #: fermées (503 ``indisponible``).
+    game_server_keys: str = ""
+    #: Page d'achat des Gigots, ouverte par le launcher et le mod. Vide =
+    #: l'accueil du site (``site_url``) : la boutique y est un panneau.
+    gigots_purchase_url: str = ""
+
     # ---------------------------------------------------------------- 11b. Dons
     #: Clé secrète Stripe (``sk_test_…`` puis ``sk_live_…``) — LA MÊME que celle
     #: du site : le launcher crée ses sessions de paiement exactement comme lui,

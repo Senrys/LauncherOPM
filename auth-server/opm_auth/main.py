@@ -82,6 +82,7 @@ from opm_auth.routers import auth as auth_routes
 from opm_auth.routers import game as game_routes
 from opm_auth.routers import launcher as launcher_routes
 from opm_auth.routers import microsoft as microsoft_routes
+from opm_auth.routers import serveur as serveur_routes
 from opm_auth.routers import sessionserver as sessionserver_routes
 from opm_auth.routers import textures as texture_routes
 from opm_auth.routers import yggdrasil as yggdrasil_routes
@@ -755,6 +756,8 @@ def _install_routers(app: FastAPI) -> None:
     app.include_router(microsoft_routes.router, prefix=API_PREFIX)
     app.include_router(game_routes.router, prefix=API_PREFIX)
     app.include_router(launcher_routes.router, prefix=API_PREFIX)
+    # Serveur de jeu (clé secrète) : les Gigots.
+    app.include_router(serveur_routes.router, prefix=API_PREFIX)
 
     # Protocole Mojang : les deux routeurs se partagent la même racine.
     app.include_router(yggdrasil_routes.router, prefix=YGGDRASIL_PREFIX)

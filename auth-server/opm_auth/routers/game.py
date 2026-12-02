@@ -40,6 +40,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Response, status
 
+from opm_auth.config import get_settings
 from opm_auth.db import SessionDep
 from opm_auth.models import User
 from opm_auth.schemas import (
@@ -49,6 +50,7 @@ from opm_auth.schemas import (
     GameReportIn,
     GameSessionEndIn,
     GameSessionOut,
+    GigotsOut,
 )
 from opm_auth.security.deps import ApiError, CurrentUser
 from opm_auth.security.ratelimit import enforce
@@ -193,3 +195,25 @@ async def marquer_arrivee(
     await enforce("game.arrivee.account", str(user.id))
     await anticheat.marquer_arrivee(session, user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def page_achat() -> str:
+    """La page d'achat des Gigots : ``OPM_GIGOTS_PURCHASE_URL``, sinon l'accueil du site
+    (la boutique y est un panneau, ouvert par le bouton de l'en-tête)."""
+    settings = get_settings()
+    return settings.gigots_purchase_url or settings.site_url.rstrip("/") + "/"
+
+
+@router.get(
+    "/gigots",
+    response_model=GigotsOut,
+    summary="Solde de Gigots du joueur (lecture seule, mod OPM et launcher)",
+)
+async def gigots(
+    session: SessionDep, authorization: Annotated[str | None, Header()] = None
+) -> GigotsOut:
+    """Affichage seulement : aucune route ne débite ni ne crédite avec un jeton de
+    joueur — c'est le serveur de jeu qui le fait (``/api/v1/serveur/gigots``)."""
+    user = await _game_user(session, authorization)
+    await enforce("game.gigots.account", str(user.id))
+    return GigotsOut(solde=max(0, int(user.gigot or 0)), page_achat=page_achat())

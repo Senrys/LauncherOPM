@@ -77,6 +77,7 @@ __all__ = [
     "BlockedReason",
     "Equipage",
     "GameReport",
+    "GigotOperation",
     "Ile",
     "Instance",
     "LoaderType",
@@ -1067,6 +1068,56 @@ class Paiement(Base):
     date: Mapped[datetime] = mapped_column(TS, nullable=False)
 
 
+class GigotOperation(Base):
+    """Table ``jeu_gigots_operations`` du site — le journal des Gigots dépensés ou
+    reçus **en jeu** (contrat Gigots v1, ``docs/API.md`` §1.6).
+
+    Créée par le script de migration SQL du site, jamais ici. Le serveur de jeu
+    (mod OPMCustom) débite et crédite ``users.gigot`` par ``/api/v1/serveur/gigots``
+    ; chaque opération y laisse une ligne, dans la même transaction. ``operation``
+    est la clé d'unicité tirée par le serveur de jeu : une opération rejouée
+    (nouvel essai après un délai dépassé) n'est appliquée qu'une fois. Les achats
+    Stripe et les corrections d'admin restent dans ``paiements`` et
+    ``actions_admin``.
+    """
+
+    __tablename__ = "jeu_gigots_operations"
+    __table_args__ = (
+        CheckConstraint("sens IN ('debit', 'credit')", name="ck_jeu_gigots_operations_sens"),
+        CheckConstraint("montant > 0", name="ck_jeu_gigots_operations_montant"),
+        CheckConstraint("solde_apres >= 0", name="ck_jeu_gigots_operations_solde"),
+        Index("idx_jeu_gigots_operations_user", "user_id", "id"),
+        Index("idx_jeu_gigots_operations_uuid", "minecraft_uuid", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True
+    )
+    operation: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    #: ``NULL`` si le compte a été supprimé : l'historique garde ``minecraft_uuid``.
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    minecraft_uuid: Mapped[str] = mapped_column(CHAR(32), nullable=False)
+    #: ``debit`` ou ``credit``.
+    sens: Mapped[str] = mapped_column(String(6), nullable=False)
+    montant: Mapped[int] = mapped_column(Integer, nullable=False)
+    solde_apres: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Préfixée par le mod qui l'écrit (``opmcustom:achat``).
+    raison: Mapped[str] = mapped_column(String(64), nullable=False)
+    detail: Mapped[str] = mapped_column(
+        String(200), nullable=False, default="", server_default=text("''")
+    )
+    #: Nom du serveur de jeu (en-tête ``X-OPM-Serveur``).
+    serveur: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="", server_default=text("''")
+    )
+    #: UTC sans fuseau, comme toute la base du site.
+    cree_le: Mapped[datetime] = mapped_column(
+        TS, nullable=False, default=utcnow, server_default=func.now()
+    )
+
+
 #: États possibles de Xenodys, l'entité créatrice du monde de One Piece Minecraft.
 XENODYS_STATES: tuple[str, ...] = ("creatrice", "corrompue")
 
@@ -1245,6 +1296,7 @@ SITE_TABLES: tuple[Table, ...] = (
     Equipage.__table__,
     Ile.__table__,
     Paiement.__table__,
+    GigotOperation.__table__,
 )
 
 #: Tables du launcher. Les seules que ``init_models()`` et notre migration créent.
