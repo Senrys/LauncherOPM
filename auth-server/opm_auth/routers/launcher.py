@@ -119,7 +119,7 @@ from opm_auth.schemas import (
 )
 from opm_auth.security.deps import ApiError, CurrentUser, OptionalUser
 from opm_auth.security.ratelimit import enforce
-from opm_auth.services import mcstatus, users
+from opm_auth.services import gigots, mcstatus, users
 
 logger = logging.getLogger(__name__)
 
@@ -620,6 +620,7 @@ def _links(settings: Settings) -> LinksOut:
         twitch=settings.link_twitch.strip() or None,
         youtube=settings.link_youtube.strip() or None,
         website=settings.link_website.strip() or None,
+        boutique=gigots.purchase_url(settings),
     )
 
 

@@ -55,6 +55,7 @@ from opm_auth.schemas import (
 from opm_auth.security.deps import ApiError, CurrentUser
 from opm_auth.security.ratelimit import enforce
 from opm_auth.services import anticheat
+from opm_auth.services import gigots as gigots_service
 from opm_auth.services import yggdrasil as service
 
 __all__ = ["router"]
@@ -197,13 +198,6 @@ async def marquer_arrivee(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def page_achat() -> str:
-    """La page d'achat des Gigots : ``OPM_GIGOTS_PURCHASE_URL``, sinon l'accueil du site
-    (la boutique y est un panneau, ouvert par le bouton de l'en-tête)."""
-    settings = get_settings()
-    return settings.gigots_purchase_url or settings.site_url.rstrip("/") + "/"
-
-
 @router.get(
     "/gigots",
     response_model=GigotsOut,
@@ -216,4 +210,7 @@ async def gigots(
     joueur — c'est le serveur de jeu qui le fait (``/api/v1/serveur/gigots``)."""
     user = await _game_user(session, authorization)
     await enforce("game.gigots.account", str(user.id))
-    return GigotsOut(solde=max(0, int(user.gigot or 0)), page_achat=page_achat())
+    return GigotsOut(
+        solde=max(0, int(user.gigot or 0)),
+        page_achat=gigots_service.purchase_url(get_settings()),
+    )

@@ -263,7 +263,7 @@ class Settings(BaseSettings):
     #: fermées (503 ``indisponible``).
     game_server_keys: str = ""
     #: Page d'achat des Gigots, ouverte par le launcher et le mod. Vide =
-    #: l'accueil du site (``site_url``) : la boutique y est un panneau.
+    #: ``site_url`` + ``/?boutique=1``, qui ouvre le panneau Boutique du site.
     gigots_purchase_url: str = ""
 
     # ---------------------------------------------------------------- 11b. Dons

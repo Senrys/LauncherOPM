@@ -209,7 +209,7 @@ ne font que l'afficher. Contrat complet : `OPMCustom/docs/CONTRAT-GIGOTS.md`.
 
 | Méthode | Chemin | Réponse |
 |---|---|---|
-| `GET` | `/api/v1/game/gigots` | `{solde, page_achat}` — `page_achat` : `OPM_GIGOTS_PURCHASE_URL`, sinon l'accueil du site (la boutique y est un panneau) ; aucune route ne débite ni ne crédite avec un jeton de joueur |
+| `GET` | `/api/v1/game/gigots` | `{solde, page_achat}` — `page_achat` : `OPM_GIGOTS_PURCHASE_URL`, sinon `site_url/?boutique=1` (ouvre le panneau Boutique du site ; aussi dans `bootstrap.links.boutique`) ; aucune route ne débite ni ne crédite avec un jeton de joueur |
 
 Le launcher lit aussi le solde dans `/auth/me` (`profile.gigots`).
 

@@ -38,6 +38,7 @@ __all__ = [
     "balance",
     "journal",
     "normalize_uuid",
+    "purchase_url",
 ]
 
 #: Montant maximal d'une opération.
@@ -68,6 +69,12 @@ class GigotsError(Exception):
         self.message = message
         self.extra = extra or {}
         self.headers = headers
+
+
+def purchase_url(settings: Any) -> str:
+    """La page d'achat des Gigots : ``OPM_GIGOTS_PURCHASE_URL``, sinon l'accueil du site
+    avec ``?boutique=1``, qui ouvre son panneau Boutique (connexion d'abord au besoin)."""
+    return settings.gigots_purchase_url.strip() or settings.site_url.rstrip("/") + "/?boutique=1"
 
 
 def invalid(message: str) -> GigotsError:

@@ -196,5 +196,5 @@ async def test_lecture_par_le_joueur(app: FastAPI, client: AsyncClient) -> None:
         f"{API_PREFIX}/game/gigots", headers={"Authorization": f"Bearer {opened['accessToken']}"}
     )
     assert r.status_code == 200
-    assert r.json() == {"solde": 1240, "page_achat": "https://onepieceminecraft.fr/"}
+    assert r.json() == {"solde": 1240, "page_achat": "https://onepieceminecraft.fr/?boutique=1"}
     assert (await client.get(f"{API_PREFIX}/game/gigots")).status_code == 401

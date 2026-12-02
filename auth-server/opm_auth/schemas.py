@@ -234,6 +234,8 @@ class LinksOut(ApiModel):
     twitch: str | None = None
     youtube: str | None = None
     website: str | None = None
+    #: Où acheter des Gigots (``OPM_GIGOTS_PURCHASE_URL``, sinon l'accueil du site).
+    boutique: str | None = None
 
 
 class BootstrapOut(ApiModel):
