@@ -73,6 +73,7 @@ window.opm = {
     register(p: {email, password, username}): Promise<LoginResult>
     logout(id?: string): Promise<void>
     refresh(id?: string): Promise<Account>              // silencieux au démarrage
+    sync(): Promise<Account>                            // relit /auth/me du compte actif (solde de Gigots : profile.gigots)
     forgotPassword(email: string): Promise<void>
     totpSetup(): Promise<{secret, otpauth_uri, recovery_codes}>
     totpEnable(code: string): Promise<void>
@@ -289,7 +290,7 @@ auth:bootstrap       auth:list              auth:current        auth:select
 auth:remove          auth:login             auth:register       auth:logout
 auth:refresh         auth:forgot-password   auth:totp-setup     auth:totp-enable
 auth:totp-disable    auth:link-microsoft    auth:cancel-link    auth:unlink-microsoft
-auth:verify-ownership                       auth:changed (→ renderer)
+auth:verify-ownership  auth:sync            auth:changed (→ renderer)
 
 game:instances       game:launch            game:cancel         game:is-running
 game:verify          game:clear-cache       game:files-stat     game:event (→ renderer)

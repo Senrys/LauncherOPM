@@ -660,6 +660,8 @@ function register(windowGetter) {
     return (Array.isArray(list) ? list.find((a) => a && a.id === wanted) : null) || accounts.current();
   });
 
+  // Relit le compte actif (/auth/me) : solde de Gigots à jour dans l'espace de don.
+  handle('auth:sync', () => accounts.syncCurrent());
   handle('auth:forgot-password', (email) => accounts.forgotPassword(needString(email, 'email')));
   handle('auth:totp-setup', () => accounts.totpSetup());
   handle('auth:totp-enable', (code) => accounts.totpEnable(needString(code, 'code')));

@@ -164,6 +164,8 @@ export default class DonationPanel {
       donorTpl: $('[data-el="donor-tpl"]', this.root),
       donorsCount: $('[data-bind="donors-count"]', this.root),
       donate: $('[data-action="donate"]', this.root),
+      wallet: $('[data-el="gigots"]', this.root),
+      balance: $('[data-bind="gigots-balance"]', this.root),
     };
 
     // Le bandeau de fraîcheur s'ancre sur la jauge : il se construit donc une
@@ -178,12 +180,45 @@ export default class DonationPanel {
     this.amount = Number(initial?.dataset.amount ?? 0);
 
     this.wireActions();
+    // Le solde de Gigots suit le compte (connexion, changement de compte, relecture).
+    this.paintGigots(this.ctx.store.get().account);
+    this.ctx.store.subscribe((state, changed) => {
+      if (changed.has('account')) this.paintGigots(state.account);
+    });
     await this.load();
   }
 
   /** Le panneau redevient visible : la collecte a pu bouger entre-temps. */
   async show() {
+    this.syncGigots();
     await this.load();
+  }
+
+  /* ---------------------------------------------------------------- gigots */
+
+  /**
+   * Le solde de Gigots du compte (`profile.gigots`, docs/API.md § 1.6) : affiché
+   * seulement — ils se dépensent en jeu. Masqué tant que le serveur ne le donne pas.
+   * @param {Object|null} account
+   */
+  paintGigots(account) {
+    const value = account?.profile?.gigots;
+    const known = Number.isFinite(value) && value >= 0;
+    if (this.el.wallet) this.el.wallet.hidden = !known;
+    if (known) this.ctx.dom.setText(this.el.balance, this.ctx.format.nf(value));
+  }
+
+  /** Relit le compte : le solde a pu changer en jeu ou sur le site. Sans bruit en cas d'échec. */
+  syncGigots() {
+    if (!this.ctx.store.get().account || typeof this.ctx.opm.auth?.sync !== 'function') return;
+    this.ctx.opm.auth.sync().catch(() => {});
+  }
+
+  /** « ACHETER » : la boutique du site, dans le navigateur. */
+  buyGigots() {
+    const links = this.ctx.store.get().bootstrap?.links ?? {};
+    const url = links.boutique || links.website;
+    if (url) this.ctx.openExternal(url);
   }
 
   /** Le panneau est masqué : le guet de la cagnotte n'a plus de spectateur. */
@@ -206,6 +241,7 @@ export default class DonationPanel {
     });
 
     delegate(this.root, 'click', '[data-action="donate"]', () => this.donate());
+    delegate(this.root, 'click', '[data-action="buy-gigots"]', () => this.buyGigots());
   }
 
   /* --------------------------------------------------------- fraîcheur */

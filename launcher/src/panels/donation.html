@@ -14,9 +14,9 @@
 
      POINTS D'ANCRAGE (contrat avec panels/donation.js)
        data-el   : goal-bar, goal-fill, goal-ghost, tiers, tier-tpl,
-                   donors, donor-tpl
-       data-action : pick-amount, donate
-       data-bind : donation-projection, donation-collected, donation-goal,
+                   donors, donor-tpl, gigots
+       data-action : pick-amount, donate, buy-gigots
+       data-bind : gigots-balance, donation-projection, donation-collected, donation-goal,
                    donation-percent, donation-remaining, donors-count
                    (dans tier-tpl  : tier-tag, tier-title, tier-desc)
                    (dans donor-tpl : donor-rank, donor-name, donor-tier, donor-amount)
@@ -35,6 +35,15 @@
 
   <!-- ========================================================== CARTE « DON » -->
   <article class="opm-give">
+
+    <!-- Le solde de Gigots du joueur (users.gigot, lu dans /auth/me), affiché
+         seulement : on les dépense en jeu. Pastille en haut à droite de la carte,
+         masquée tant que le serveur ne le fournit pas. « ACHETER » ouvre la
+         boutique du site (bootstrap.links.boutique). -->
+    <div class="opm-give__wallet" data-el="gigots" hidden>
+      <span class="opm-give__balance"><strong data-bind="gigots-balance"></strong> gigots</span>
+      <button type="button" class="opm-give__buy" data-action="buy-gigots">ACHETER</button>
+    </div>
 
     <p class="opm-kicker"><span class="opm-kicker__dot" aria-hidden="true"></span>SOUTENIR LE SERVEUR</p>
 

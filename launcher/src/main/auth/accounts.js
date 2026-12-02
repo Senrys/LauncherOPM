@@ -375,6 +375,8 @@ function profileOf(user) {
     berry: countOrNull(raw.berry),
     niveau: countOrNull(raw.niveau),
     temps_de_jeu_s: countOrNull(raw.temps_de_jeu_s),
+    // Le solde de Gigots (`users.gigot`) : affiché dans l'espace de don, jamais écrit.
+    gigots: countOrNull(raw.gigots),
   };
 
   // Une fiche entièrement vide ne vaut pas mieux que pas de fiche du tout.
@@ -1382,5 +1384,6 @@ module.exports = {
   gameSession,
   gameAttest,
   closeGameSession,
+  syncCurrent,
   onChange,
 };

@@ -199,6 +199,8 @@ const opm = {
 
     logout: async (id) => call('auth:logout', optionalString(id, 'id')),
     refresh: async (id) => call('auth:refresh', optionalString(id, 'id')),
+    /** Relit le compte actif auprès du serveur (solde de Gigots compris). */
+    sync: () => call('auth:sync'),
     forgotPassword: async (email) => call('auth:forgot-password', assertString(email, 'email')),
     totpSetup: () => call('auth:totp-setup'),
     totpEnable: async (code) => call('auth:totp-enable', assertString(code, 'code')),

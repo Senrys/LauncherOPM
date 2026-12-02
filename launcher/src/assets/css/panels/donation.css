@@ -122,6 +122,51 @@
   color: var(--aqua);
 }
 
+/* ----------------------------------------------------- le solde de Gigots */
+
+/* Pastille en haut à droite de la carte : elle ne prend aucune hauteur. */
+.opm-give { position: relative; }
+
+.opm-give__wallet {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: 999px;
+}
+
+.opm-give__wallet[hidden] { display: none; }
+
+.opm-give__balance {
+  font: 500 11px/1 var(--font-ui);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.opm-give__balance strong {
+  font: 800 13px/1 var(--font-ui);
+  color: var(--ink);
+}
+
+.opm-give__buy {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  font: 700 9.5px/1 var(--font-ui);
+  letter-spacing: var(--ls-kicker-sm);
+  color: var(--aqua);
+  cursor: pointer;
+}
+
+.opm-give__buy:hover { background: var(--ink-2); }
+
+.opm-give__buy:focus-visible { outline: none; box-shadow: var(--sh-focus); }
+
 /* -------------------------------------------------------------- les actions */
 
 .opm-give__actions {
