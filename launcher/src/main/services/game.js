@@ -55,6 +55,7 @@ const logger = require('./logger');
 const store = require('./store');
 const api = require('../auth/api');
 const bridge = require('./bridge');
+const modpack = require('./modpack');
 const mainWindow = require('../../windows/mainWindow');
 
 /* ------------------------------------------------------------------ constantes */
@@ -64,6 +65,9 @@ const INSTANCES_TTL_MS = 60_000;
 
 /** Durée de vie de l'état du dossier de jeu. */
 const FILES_STAT_TTL_MS = 30_000;
+
+/** Durée de vie du contrôle du modpack : relu au plus toutes les 20 s. */
+const CHECK_TTL_MS = 20_000;
 
 /** Cadence maximale des événements de progression envoyés au renderer. */
 const PROGRESS_THROTTLE_MS = 120;
@@ -143,6 +147,12 @@ let filesStatCache = null;
 
 /** @type {Promise<object>|null} relevé en cours, pour ne pas parcourir deux fois. */
 let filesStatInflight = null;
+
+/** @type {{at: number, value: object}|null} dernier contrôle du modpack (`checkFiles`). */
+let checkCache = null;
+
+/** @type {Promise<object>|null} contrôle en cours. */
+let checkInflight = null;
 
 /* ------------------------------------------------------------------ utilitaires */
 
@@ -453,6 +463,23 @@ function jvmArguments(text) {
   return args;
 }
 
+/** Dossier d'une instance. */
+function instanceDirOf(instance) {
+  return path.join(paths.gameDir, 'instances', instance.name);
+}
+
+/**
+ * Chemins que la vérification laisse en place. Le mod OPM, authlib-injector, opm/
+ * et fml.toml sont posés par le launcher (services/bridge.js) : la vérification du
+ * modpack ne doit pas les retirer. Les dossiers du joueur (réglages des mods…) non
+ * plus : seul mods/ est contrôlé.
+ * @param {object} instance
+ * @returns {string[]}
+ */
+function ignoredOf(instance) {
+  return [...instance.ignored, ...bridge.ownedPaths(instanceDirOf(instance))];
+}
+
 /**
  * Construit les options de `minecraft-java-core` pour une instance donnée.
  * @param {object} instance      instance normalisée
@@ -488,13 +515,7 @@ function buildOptions(instance, config, authenticator, verify) {
     },
 
     verify: Boolean(verify || instance.verify),
-    // Le mod OPM, authlib-injector, opm/ et fml.toml sont posés par le launcher
-    // (services/bridge.js) : la vérification du modpack ne doit pas les retirer.
-    // Les dossiers du joueur (réglages des mods…) non plus : seul mods/ est contrôlé.
-    ignored: [
-      ...instance.ignored,
-      ...bridge.ownedPaths(path.join(paths.gameDir, 'instances', instance.name)),
-    ],
+    ignored: ignoredOf(instance),
 
     // `javaPath` de l'ancien launcher s'appelle `java.path` depuis la version 4.2 :
     // chemin complet de l'exécutable, ou `null` pour laisser la bibliothèque
@@ -978,6 +999,7 @@ function finish(run, event, note) {
 
   // Le contenu du dossier de jeu vient de changer : le relevé mémorisé est caduc.
   filesStatCache = null;
+  checkCache = null;
 
   if (event.type === 'error') logger.error(note);
   else logger.info(note);
@@ -1168,8 +1190,16 @@ function createLauncher(run, verifyOnly) {
   const prepare = launcher.DownloadGame.bind(launcher);
   launcher.DownloadGame = async () => {
     const prepared = await prepare();
-    if (verifyOnly) return { error: VERIFY_ONLY };
     if (run.cancelled) return { error: CANCELLED };
+    // La bibliothèque a fini, mais elle tolère un téléchargement raté : chaque
+    // fichier du modpack est recontrôlé ici, et le jeu ne démarre pas tant qu'un
+    // seul diffère.
+    if (run.modpack && !prepared?.error) {
+      const refusal = await ensureModpack(run);
+      if (refusal) return { error: refusal };
+      if (run.cancelled) return { error: CANCELLED };
+    }
+    if (verifyOnly) return { error: VERIFY_ONLY };
     if (run.beforeStart && !prepared?.error) {
       try {
         const refusal = await run.beforeStart();
@@ -1192,6 +1222,64 @@ function createLauncher(run, verifyOnly) {
       .catch((err) => onFatal(run, messageOf(err)));
 
   return launcher;
+}
+
+/**
+ * Le modpack de l'instance est-il exactement celui du manifeste ? Ce qui manque ou
+ * diffère est retéléchargé avec contrôle d'empreinte (services/modpack.js), puis
+ * tout est recontrôlé.
+ * @param {object} run  porte `modpack: {dir, url, ignored}`
+ * @returns {Promise<string|null>} le refus à opposer au joueur, ou `null`
+ */
+async function ensureModpack(run) {
+  const { dir, url, ignored } = run.modpack;
+  const unreachable =
+    'Impossible de contrôler les mods du jeu : le serveur des fichiers ne répond pas. ' +
+    'Vérifiez votre connexion puis réessayez.';
+
+  let state = null;
+  for (let attempt = 1; attempt <= 2 && !state; attempt += 1) {
+    try {
+      state = await modpack.state(dir, url, ignored);
+    } catch (err) {
+      logger.warn(`Contrôle du modpack, essai ${attempt}/2 : ${err.message}`);
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  if (!state) return unreachable;
+  if (state.extra.length) logger.warn(`Mods hors du modpack : ${state.extra.join(', ')}.`);
+  if (state.outdated.length === 0) {
+    logger.info(`Modpack conforme (${state.total} fichier(s) contrôlé(s)).`);
+    return null;
+  }
+
+  const names = state.outdated.map((e) => e.path).join(', ');
+  logger.warn(`Modpack : ${state.outdated.length} fichier(s) manquant(s) ou différent(s) après la préparation : ${names}.`);
+  emit({ type: 'patch', message: `Mise à jour de ${state.outdated.length} fichier(s) du modpack…` });
+  const failed = await modpack.repair(dir, state.outdated, (done, total) => onProgress(run, done, total));
+
+  let after = null;
+  try {
+    after = await modpack.state(dir, url, ignored);
+  } catch (err) {
+    logger.warn(`Recontrôle du modpack impossible : ${err.message}`);
+    return unreachable;
+  }
+  if (after.outdated.length === 0) {
+    logger.info('Modpack réparé : tous les fichiers sont conformes.');
+    return null;
+  }
+  const left = after.outdated.map((e) => e.path.replace(/^mods\//, ''));
+  logger.error(
+    `Modpack incomplet : ${left.join(', ')}` +
+      (failed.length ? ` (${failed.map((f) => `${f.path} : ${f.error}`).join(' ; ')})` : '') +
+      '.'
+  );
+  const shown = left.slice(0, 3).join(', ') + (left.length > 3 ? '…' : '');
+  return (
+    `La mise à jour des mods n'a pas pu se terminer (${left.length} fichier(s) : ${shown}). ` +
+    'Vérifiez votre connexion puis relancez.'
+  );
 }
 
 /* ------------------------------------------------------------------ lancement */
@@ -1261,7 +1349,8 @@ async function launch(instanceName) {
       authenticator,
       false
     );
-    const instanceDir = path.join(paths.gameDir, 'instances', instance.name);
+    const instanceDir = instanceDirOf(instance);
+    run.modpack = { dir: instanceDir, url: instance.url, ignored: options.ignored };
 
     // Les fichiers sont à jour (le mod OPM compris) : dernier passage avant la
     // machine virtuelle.
@@ -1413,6 +1502,7 @@ async function verifyFiles() {
     // la bibliothèque exige seulement un objet `authenticator` non nul pour aller
     // jusqu'à la préparation des fichiers.
     const options = buildOptions(instance, config, {}, true);
+    run.modpack = { dir: instanceDirOf(instance), url: instance.url, ignored: options.ignored };
 
     logger.info(`Vérification des fichiers de « ${instance.name} »…`);
     taskbar(2);
@@ -1421,6 +1511,60 @@ async function verifyFiles() {
     abort(run, `Vérification impossible : ${err.message}`);
     throw err;
   }
+}
+
+/**
+ * Le modpack installé est-il à jour ? Contrôle sans rien télécharger : chaque fichier
+ * du manifeste (présence, taille, SHA-1 — mémorisé tant que le fichier ne bouge pas)
+ * et les mods en trop. Le bouton « Jouer » devient « Mettre à jour » sur `outdated`.
+ *
+ * @param {{force?: boolean}} [opts]  `force` ignore le résultat mémorisé
+ * @returns {Promise<{state: 'ok'|'outdated'|'missing'|'busy'|'unknown',
+ *   outdated?: number, extra?: number, total?: number, checked_at?: string}>}
+ *   `missing` : rien d'installé encore ; `busy` : un lancement ou une vérification
+ *   est en cours ; `unknown` : le manifeste est injoignable.
+ */
+async function checkFiles(opts = {}) {
+  if (lock) return { state: 'busy' };
+  if (!opts.force && checkCache && Date.now() - checkCache.at < CHECK_TTL_MS) {
+    return { ...checkCache.value };
+  }
+  if (checkInflight) return checkInflight;
+
+  checkInflight = (async () => {
+    let value;
+    try {
+      const config = store.getConfig();
+      const list = await instances();
+      const instance = list.find((i) => i.name === config.instance_selected) || list[0];
+      if (!instance) return { state: 'unknown' };
+      const dir = instanceDirOf(instance);
+      const st = await modpack.state(dir, instance.url, ignoredOf(instance));
+      const installed = st.total > 0 && st.outdated.length < st.total;
+      value = {
+        state: st.ok ? 'ok' : installed ? 'outdated' : 'missing',
+        outdated: st.outdated.length,
+        extra: st.extra.length,
+        total: st.total,
+        checked_at: new Date().toISOString(),
+      };
+      if (!st.ok) {
+        const all = [...st.outdated.map((e) => e.path), ...st.extra.map((p) => `${p} (en trop)`)];
+        logger.info(`Modpack à mettre à jour : ${all.slice(0, 8).join(', ')}${all.length > 8 ? ` … (+${all.length - 8})` : ''}.`);
+      }
+    } catch (err) {
+      logger.warn(`Contrôle du modpack impossible : ${err.message}`);
+      return { state: 'unknown' };
+    }
+    // Un lancement commencé pendant le contrôle rend le résultat caduc.
+    if (lock) return { state: 'busy' };
+    checkCache = { at: Date.now(), value };
+    return { ...value };
+  })().finally(() => {
+    checkInflight = null;
+  });
+
+  return checkInflight;
 }
 
 /* ------------------------------------------------------------------ dossiers */
@@ -1590,6 +1734,7 @@ module.exports = {
   cancel,
   isRunning,
   verifyFiles,
+  checkFiles,
   clearCache,
   filesStat,
   ownsTaskbar,

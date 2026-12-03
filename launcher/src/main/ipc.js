@@ -700,6 +700,7 @@ function register(windowGetter) {
   handle('game:verify', () => game.verifyFiles());
   handle('game:clear-cache', () => game.clearCache());
   handle('game:files-stat', () => game.filesStat());
+  handle('game:check-files', (force) => game.checkFiles({ force: force === true }));
 
   bridge('game', () => game.onEvent((event) => emit('game:event', event)));
 

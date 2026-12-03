@@ -54,9 +54,13 @@ DOSSIERS_EXCLUS = {
 
 
 #: Empreintes déjà calculées, indexées par chemin relatif :
-#: ``{"mods/x.jar": [taille, mtime_ns, sha1]}``. Un fichier dont la taille ET
-#: la date de modification n'ont pas bougé garde son empreinte : régénérer
-#: après l'ajout d'un seul mod ne relit que ce mod-là, pas les 500 Mio.
+#: ``{"mods/x.jar": [taille, mtime_ns, sha1, ctime_ns, inode]}``. Un fichier
+#: dont la taille, les dates et l'inode n'ont pas bougé garde son empreinte :
+#: régénérer après l'ajout d'un seul mod ne relit que ce mod-là, pas les 500 Mio.
+#: La date de modification seule ne suffit pas : un envoi qui la conserve
+#: (``scp -p``, ``rsync -t``, glisser-déposer de certains clients SFTP) d'un mod
+#: de même taille gardait l'ancienne empreinte — et les joueurs l'ancien mod.
+#: Le ``ctime`` et l'inode, eux, changent à toute écriture ou remplacement.
 NOM_CACHE = ".files-json-cache"
 
 
@@ -112,12 +116,23 @@ def construire(racine: Path, base_url: str) -> list[dict[str, object]]:
 
         infos = chemin.stat()
         connu = ancien.get(chemin_relatif)
-        if connu and connu[0] == infos.st_size and connu[1] == infos.st_mtime_ns:
+        signature = [infos.st_size, infos.st_mtime_ns, infos.st_ctime_ns, infos.st_ino]
+        if (
+            isinstance(connu, list)
+            and len(connu) == 5
+            and [connu[0], connu[1], connu[3], connu[4]] == signature
+        ):
             empreinte = str(connu[2])
         else:
             empreinte = sha1(chemin)
             recalcules += 1
-        nouveau[chemin_relatif] = [infos.st_size, infos.st_mtime_ns, empreinte]
+        nouveau[chemin_relatif] = [
+            infos.st_size,
+            infos.st_mtime_ns,
+            empreinte,
+            infos.st_ctime_ns,
+            infos.st_ino,
+        ]
 
         entrees.append(
             {

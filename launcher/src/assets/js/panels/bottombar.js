@@ -39,6 +39,11 @@ const PLAY_MODIFIERS = [
   'opm-bottom__play--link',
 ];
 
+/** Contrôle du modpack : au plus une relecture par minute au retour sur la fenêtre… */
+const CHECK_FOCUS_MS = 60_000;
+/** …et une toutes les cinq minutes, launcher ouvert. */
+const CHECK_EVERY_MS = 5 * 60_000;
+
 /** États du jeu pendant lesquels la mise à jour travaille. */
 const WORKING = new Set(['check', 'download', 'extract', 'patch']);
 
@@ -53,6 +58,7 @@ const WORKING = new Set(['check', 'download', 'extract', 'patch']);
  */
 const PHASES = {
   ready: { modifier: 'opm-bottom__play--ready', label: 'JOUER', kicker: 'VOTRE JEU EST À JOUR', playable: true },
+  outdated: { modifier: 'opm-bottom__play--ready', label: 'METTRE À JOUR', kicker: 'MISE À JOUR DISPONIBLE', playable: true },
   busy: { modifier: 'opm-bottom__play--busy', label: 'PATIENTEZ', kicker: 'MISE À JOUR EN COURS', playable: false },
   launching: { modifier: 'opm-bottom__play--ready', label: 'LANCEMENT…', kicker: 'LANCEMENT DU JEU', playable: false },
   running: { modifier: 'opm-bottom__play--ready', label: 'EN JEU', kicker: 'JEU EN COURS', playable: false },
@@ -114,6 +120,14 @@ export default class Bottombar {
     this.online = true;
     /** @type {{files: number, bytes: number, checked_at: string}|null} */
     this.files = null;
+    /**
+     * Dernier contrôle du modpack (`game.checkFiles`) : `state` vaut `ok`,
+     * `outdated` (le bouton devient METTRE À JOUR), `missing`, `busy` ou `unknown`.
+     * @type {{state: string, outdated?: number, extra?: number, total?: number}|null}
+     */
+    this.modpack = null;
+    /** Horodatage du dernier contrôle demandé. */
+    this.modpackAt = 0;
 
     /** @type {string[]} lignes de console déjà mises en forme */
     this.logs = [];
@@ -204,9 +218,23 @@ export default class Bottombar {
     this.offs.push(window.opm.game.on((event) => this.onGameEvent(event)));
     this.offs.push(window.opm.log.on((line) => this.pushLog(line)));
 
+    // Les mods installés sont recontrôlés au retour sur la fenêtre et à
+    // intervalles réguliers : un modpack mis à jour sur le serveur se voit sans
+    // relancer le launcher.
+    const onFocus = () => {
+      if (Date.now() - this.modpackAt > CHECK_FOCUS_MS) this.checkModpack();
+    };
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(() => this.checkModpack(), CHECK_EVERY_MS);
+    this.offs.push(() => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    });
+
     this.render();
     await Promise.all([this.loadAccounts(), this.loadConfig(), this.loadFiles(), this.loadLogs(), this.loadRunning()]);
     this.render();
+    this.checkModpack();
   }
 
   /**
@@ -359,6 +387,26 @@ export default class Bottombar {
     }
   }
 
+  /**
+   * Les mods installés sont-ils ceux du modpack ? Contrôle sans téléchargement,
+   * dans le processus principal (`game.checkFiles`). Rien n'est demandé pendant
+   * un lancement, une vérification ou une partie.
+   * @param {boolean} [force]  ignorer le résultat mémorisé (après une mise à jour)
+   * @returns {Promise<void>}
+   */
+  async checkModpack(force = false) {
+    if (this.launching || this.work !== null || this.game.running || WORKING.has(this.game.state)) return;
+    this.modpackAt = Date.now();
+    try {
+      const result = await window.opm.game.checkFiles(force);
+      // `busy` et `unknown` n'apprennent rien : le dernier état connu reste.
+      if (result && ['ok', 'outdated', 'missing'].includes(result.state)) this.modpack = result;
+    } catch (error) {
+      console.warn('opm : contrôle du modpack impossible.', error);
+    }
+    this.render();
+  }
+
   /** Historique de la console, pour ne pas ouvrir un journal vide. */
   async loadLogs() {
     try {
@@ -489,8 +537,13 @@ export default class Bottombar {
               : `Le jeu s'est arrêté (code ${event.code}).`),
         });
         // Les fichiers viennent d'être vérifiés puis joués : on rafraîchit le
-        // décompte affiché au repos.
+        // décompte affiché au repos, et le contrôle du modpack.
         this.loadFiles().then(() => this.render());
+        this.checkModpack(true).then(() => {
+          if (verified && this.modpack?.state === 'ok' && this.game.state === 'closed') {
+            this.setGame({ ...this.game, message: 'Mods à jour : tout est prêt, vous pouvez jouer.' });
+          }
+        });
         break;
       }
 
@@ -499,6 +552,7 @@ export default class Bottombar {
         // reprendre la main et d'afficher le message dans sa ligne de détail.
         this.releaseLaunch();
         this.setGame({ state: 'error', message: event.message ?? '' });
+        this.checkModpack(true);
         break;
 
       default:
@@ -661,6 +715,11 @@ export default class Bottombar {
       return;
     }
 
+    if (this.phase() === 'outdated') {
+      this.update();
+      return;
+    }
+
     if (this.launching || this.phase() !== 'ready') return;
 
     this.launching = true;
@@ -688,6 +747,34 @@ export default class Bottombar {
 
       this.setGame({ ...GAME_IDLE, state: 'error', message: label.message });
       toast({ kind: 'error', title: 'Lancement impossible', message: label.message });
+    }
+  }
+
+  /**
+   * METTRE À JOUR : la vérification complète des fichiers (celle des
+   * Paramètres) — ce qui manque ou diffère est retéléchargé et contrôlé, les
+   * mods en trop sont retirés. Le jeu ne démarre pas ; le bouton redevient
+   * JOUER quand le contrôle qui suit la confirme.
+   */
+  async update() {
+    if (this.launching) return;
+
+    this.launching = true;
+    this.work = 'verify';
+    this.cancelRequested = false;
+    this.setGame({ state: 'check', progress: 0, size: 0, ratio: 0 });
+
+    try {
+      await window.opm.game.verifyFiles();
+    } catch (error) {
+      if (error?.code === 'already_running') {
+        await this.resyncBusy();
+        return;
+      }
+      this.releaseLaunch();
+      const label = errorLabel(error?.code, error?.message);
+      this.setGame({ ...GAME_IDLE, state: 'error', message: label.message });
+      toast({ kind: 'error', title: 'Mise à jour impossible', message: label.message });
     }
   }
 
@@ -807,7 +894,7 @@ export default class Bottombar {
 
   /**
    * Phase courante de la barre, du plus urgent au plus calme.
-   * @returns {'ready'|'busy'|'launching'|'running'|'maintenance'|'blocked'}
+   * @returns {'ready'|'outdated'|'busy'|'launching'|'running'|'maintenance'|'blocked'}
    */
   phase() {
     if (this.game.state === 'launching') return 'launching';
@@ -815,6 +902,7 @@ export default class Bottombar {
     if (WORKING.has(this.game.state)) return 'busy';
     if (this.maintenance?.active) return 'maintenance';
     if (!this.online || !this.account || this.account.can_play === false) return 'blocked';
+    if (this.modpack?.state === 'outdated') return 'outdated';
     return 'ready';
   }
 
@@ -925,7 +1013,7 @@ export default class Bottombar {
     play.disabled = !view.playable;
 
     // Le libellé porte déjà l'information ; le titre donne la raison exacte.
-    if (phase === 'blocked' || phase === 'maintenance') play.title = this.statusLine(phase);
+    if (phase === 'blocked' || phase === 'maintenance' || phase === 'outdated') play.title = this.statusLine(phase);
     else play.removeAttribute('title');
   }
 
@@ -944,7 +1032,7 @@ export default class Bottombar {
 
     setText(
       this.refs.percent,
-      phase === 'maintenance' || phase === 'blocked' ? '—' : pct(ratio),
+      phase === 'maintenance' || phase === 'blocked' || phase === 'outdated' ? '—' : pct(ratio),
     );
 
     // La bande lumineuse ne court que pendant un téléchargement. La barre de
@@ -985,6 +1073,14 @@ export default class Bottombar {
     }
 
     if (phase === 'running') return 'Minecraft est ouvert. Fermez le jeu pour pouvoir le relancer.';
+
+    if (phase === 'outdated') {
+      const { outdated = 0, extra = 0 } = this.modpack;
+      return [
+        outdated > 0 ? `${nf(outdated)} fichier${outdated > 1 ? 's' : ''} du modpack à mettre à jour` : '',
+        extra > 0 ? `${nf(extra)} mod${extra > 1 ? 's' : ''} en trop à retirer` : '',
+      ].filter(Boolean).join(' · ');
+    }
 
     if (phase === 'launching') {
       const instance = this.instanceName();

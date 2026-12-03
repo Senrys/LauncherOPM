@@ -179,10 +179,16 @@ Sous-écrans — structure commune : kicker (carré 9 px + libellé) → `h2` An
   - prêt : fond `--aqua`, texte `--ink`, `--sh-play`, `translateY(-2px)` au survol ;
   - occupé : fond `rgba(145,217,209,.18)`, texte `--text-light-60`, curseur `not-allowed`, libellé « PATIENTEZ » ;
   - maintenance : fond `rgba(255,255,255,.08)`, texte `--text-light-55`, libellé « INDISPONIBLE » ;
-  - en cours de lancement : libellé « LANCEMENT… », `opacity:.75`.
+  - en cours de lancement : libellé « LANCEMENT… », `opacity:.75` ;
+  - mods à mettre à jour : apparence « prêt », libellé « METTRE À JOUR » — le clic lance la
+    vérification complète des fichiers (`game.verifyFiles`), pas le jeu. Le launcher contrôle
+    les mods installés contre `files.json` (`game.checkFiles`) à l'ouverture, au retour sur
+    la fenêtre (au plus une fois par minute), toutes les cinq minutes et après chaque partie
+    ou vérification. Le lancement, lui, recontrôle toujours chaque fichier et refuse de
+    démarrer le jeu tant qu'un seul diffère.
 
-États du kicker : `MISE À JOUR EN COURS` / `VOTRE JEU EST À JOUR` / `LANCEMENT DU JEU` /
-`MAINTENANCE EN COURS` / `CONNEXION REQUISE`.
+États du kicker : `MISE À JOUR EN COURS` / `VOTRE JEU EST À JOUR` / `MISE À JOUR DISPONIBLE` /
+`LANCEMENT DU JEU` / `MAINTENANCE EN COURS` / `CONNEXION REQUISE`.
 
 ### 4.7 Splash
 Plein écran `z-index:80`, dégradé `180deg rgba(6,16,15,0) → .22 → .72`,

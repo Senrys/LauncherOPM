@@ -235,6 +235,7 @@ const opm = {
     verifyFiles: () => call('game:verify'),
     clearCache: () => call('game:clear-cache'),
     filesStat: () => call('game:files-stat'),
+    checkFiles: (force) => call('game:check-files', force === true),
     on: (cb) => subscribe('game:event', cb, 'game.on'),
   },
 

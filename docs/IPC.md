@@ -106,6 +106,14 @@ window.opm = {
     verifyFiles(): Promise<void>
     clearCache(): Promise<{ freed_bytes: number }>
     filesStat(): Promise<{ files: number, bytes: number, checked_at: string }>
+    // Contrôle du modpack sans téléchargement : chaque fichier de files.json
+    // (présence, taille, SHA-1) et les .jar de mods/ en trop. 'outdated' fait
+    // passer le bouton JOUER à METTRE À JOUR. Mémorisé 20 s ; `force` relit.
+    // 'missing' : rien d'installé ; 'busy' : lancement ou vérification en cours ;
+    // 'unknown' : manifeste injoignable.
+    checkFiles(force?: boolean): Promise<{ state: 'ok'|'outdated'|'missing'|'busy'|'unknown',
+                                          outdated?: number, extra?: number, total?: number,
+                                          checked_at?: string }>
     on(cb: (e: GameEvent) => void): () => void
   },
 
@@ -293,7 +301,8 @@ auth:totp-disable    auth:link-microsoft    auth:cancel-link    auth:unlink-micr
 auth:verify-ownership  auth:sync            auth:changed (→ renderer)
 
 game:instances       game:launch            game:cancel         game:is-running
-game:verify          game:clear-cache       game:files-stat     game:event (→ renderer)
+game:verify          game:clear-cache       game:files-stat     game:check-files
+game:event (→ renderer)
 
 content:news         content:status         content:next-event  content:votes
 content:donations    content:donate         content:xenodys
